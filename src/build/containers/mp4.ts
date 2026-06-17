@@ -20,7 +20,9 @@ export const mp4Coverage: CoverageDecl = {
   'Mp4Settings.Mp4MajorBrand': handled('-brand'),
   'Mp4Settings.CslgAtom': handled('the mov muxer writes ctts/cslg automatically; INCLUDE matches the default behaviour'),
   'Mp4Settings.FreeSpaceBox': unsupported('the mov muxer does not write a free-space (free) box after moov on demand'),
-  'Mp4Settings.AudioDuration': unsupported('matching audio duration to video requires encoder-side probing/padding, not a mov muxer option'),
+  'Mp4Settings.AudioDuration': unsupported(
+    'matching audio duration to video requires encoder-side probing/padding, not a mov muxer option',
+  ),
   'Mp4Settings.CttsVersion': unsupported('the mov muxer does not expose a ctts box version toggle'),
   'Mp4Settings.C2paManifest': unsupported('C2PA manifest generation and signing is not supported by ffmpeg'),
   'Mp4Settings.CertificateSecret': unsupported('C2PA signing certificates (AWS Secrets Manager) are not used by ffmpeg'),

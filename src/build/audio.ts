@@ -5,10 +5,7 @@
  * the audio filter chain (remix pan, loudnorm, pitch correction) and attach
  * language/title metadata.
  */
-import type {
-  AudioNormalizationSettings,
-  Output,
-} from '@aws-sdk/client-mediaconvert';
+import type { AudioNormalizationSettings, Output } from '@aws-sdk/client-mediaconvert';
 import { buildAudioCodec, coverage as codecCoverage, isPassthroughCodec } from '@build/codecs/audio/index';
 import type { JobContext } from '@build/context';
 import { SourcePlan, remixToPan } from '@build/inputs';
@@ -16,12 +13,7 @@ import { loudnessMeasurementToken, loudnessSegmentFor } from '@build/loudness';
 import { handled, unsupported, type CoverageDecl } from '@registry/helpers';
 import type { FilterStep, StreamBuild } from '@types';
 
-export function buildAudioStreams(
-  output: Output,
-  jobContext: JobContext,
-  sourcePlan: SourcePlan,
-  path: string,
-): StreamBuild[] {
+export function buildAudioStreams(output: Output, jobContext: JobContext, sourcePlan: SourcePlan, path: string): StreamBuild[] {
   const streams: StreamBuild[] = [];
   const audioDescriptions = output.AudioDescriptions ?? [];
 
@@ -38,7 +30,11 @@ export function buildAudioStreams(
     // log), even though AudioNormalizationSettings lives on the output.
     let loudnormFilterString: string | null = null;
     if (audioDescription.AudioNormalizationSettings) {
-      loudnormFilterString = loudnormFilter(audioDescription.AudioNormalizationSettings, jobContext, `${audioPath}.AudioNormalizationSettings`);
+      loudnormFilterString = loudnormFilter(
+        audioDescription.AudioNormalizationSettings,
+        jobContext,
+        `${audioPath}.AudioNormalizationSettings`,
+      );
     }
     // Audio-normalization passes, in priority order:
     //  1. Pre-measured loudness on the probe -> bake a LINEAR (measure-then-
@@ -178,11 +174,7 @@ export function buildAudioStreams(
  * Build a loudnorm filter string from AudioNormalizationSettings, or null when
  * normalization should not alter the audio.
  */
-function loudnormFilter(
-  normalizationSettings: AudioNormalizationSettings,
-  jobContext: JobContext,
-  path: string,
-): string | null {
+function loudnormFilter(normalizationSettings: AudioNormalizationSettings, jobContext: JobContext, path: string): string | null {
   // MEASURE_ONLY: measure but do not correct -> do not insert loudnorm.
   if (normalizationSettings.AlgorithmControl === 'MEASURE_ONLY') {
     jobContext.warn(
@@ -253,9 +245,7 @@ export const coverage: CoverageDecl = {
   'AudioNormalizationSettings.TruePeakLimiterThreshold': handled('loudnorm TP='),
   'AudioNormalizationSettings.LoudnessLogging': handled('no-op (loudnorm prints to stderr); noted'),
   'AudioNormalizationSettings.PeakCalculation': handled('no-op (loudnorm is always true-peak); noted'),
-  'AudioNormalizationSettings.CorrectionGateLevel': unsupported(
-    'loudnorm does not expose a configurable correction gating threshold',
-  ),
+  'AudioNormalizationSettings.CorrectionGateLevel': unsupported('loudnorm does not expose a configurable correction gating threshold'),
 
   'AudioChannelTaggingSettings.ChannelTag': unsupported(
     'per-channel QuickTime (chan atom) layout tags are not settable via the ffmpeg CLI; layout is derived from the channel count',

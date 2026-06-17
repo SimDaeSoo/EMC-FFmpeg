@@ -17,11 +17,7 @@ const ATMOS_CHANNELS: Record<string, number> = {
   CODING_MODE_9_1_6: 10,
 };
 
-export function buildEac3Atmos(
-  eac3AtmosSettings: Eac3AtmosSettings | undefined,
-  jobContext: JobContext,
-  path: string,
-): AudioCodecOut {
+export function buildEac3Atmos(eac3AtmosSettings: Eac3AtmosSettings | undefined, jobContext: JobContext, path: string): AudioCodecOut {
   const settings = eac3AtmosSettings ?? {};
   jobContext.warn(
     path,

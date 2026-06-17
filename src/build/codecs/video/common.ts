@@ -18,11 +18,7 @@ export type { FramerateOut };
  * math, given the framerate helper result. Falls back to ctx.opts.assumeFramerate
  * and warns a note when the rate is unspecified.
  */
-export function effectiveFps(
-  framerateOut: FramerateOut,
-  jobContext: JobContext,
-  path: string,
-): number {
+export function effectiveFps(framerateOut: FramerateOut, jobContext: JobContext, path: string): number {
   if (framerateOut.fps) {
     const [numerator, denominator] = framerateOut.fps.split('/').map(Number);
     if (numerator && denominator) return numerator / denominator;
@@ -62,11 +58,7 @@ export function gopKeyint(
  * approximation we retime presentation timestamps and force 25 fps output.
  * Audio resampling is not handled here.
  */
-export function slowPalFilters(
-  slowPal: string | undefined,
-  jobContext: JobContext,
-  path: string,
-): string[] {
+export function slowPalFilters(slowPal: string | undefined, jobContext: JobContext, path: string): string[] {
   if (slowPal !== 'ENABLED') return [];
   jobContext.warn(
     `${path}.SlowPal`,
@@ -96,10 +88,7 @@ export function parCoverage(interfaceName: string): CoverageDecl {
 }
 
 /** Coverage for the InterlaceMode/Telecine/ScanTypeConversionMode family. */
-export function interlaceCoverage(
-  interfaceName: string,
-  options: { telecine?: boolean; scanType?: boolean } = {},
-): CoverageDecl {
+export function interlaceCoverage(interfaceName: string, options: { telecine?: boolean; scanType?: boolean } = {}): CoverageDecl {
   const coverage: CoverageDecl = {
     [`${interfaceName}.InterlaceMode`]: handled('tinterlace + setfield + interlaced flags'),
   };
@@ -113,4 +102,3 @@ export function interlaceCoverage(
 // re-export the helper callers so codec modules import from one place
 export { framerateArgs, interlaceArgs, parArgs };
 export type { FramerateFields, InterlaceFields, ParFields };
-

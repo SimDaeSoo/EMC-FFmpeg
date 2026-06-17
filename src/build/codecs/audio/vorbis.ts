@@ -7,11 +7,7 @@ import type { JobContext } from '@build/context';
 import { handled, type CoverageDecl } from '@registry/helpers';
 import type { KeyValueArg } from '@types';
 
-export function buildVorbis(
-  vorbisSettings: VorbisSettings | undefined,
-  _jobContext: JobContext,
-  _path: string,
-): AudioCodecOut {
+export function buildVorbis(vorbisSettings: VorbisSettings | undefined, _jobContext: JobContext, _path: string): AudioCodecOut {
   const settings = vorbisSettings ?? {};
   const codecArgs: KeyValueArg[] = [['c:a', 'libvorbis']];
   const channelArg = channelsArg(settings.Channels);

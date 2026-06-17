@@ -8,13 +8,7 @@
  * (ffprobe still reports codec dnxhd/vc3), which encodes any geometry.
  */
 import type { Vc3Settings, VideoDescription } from '@aws-sdk/client-mediaconvert';
-import {
-  framerateArgs,
-  framerateCoverage,
-  interlaceArgs,
-  interlaceCoverage,
-  slowPalFilters,
-} from '@build/codecs/video/common';
+import { framerateArgs, framerateCoverage, interlaceArgs, interlaceCoverage, slowPalFilters } from '@build/codecs/video/common';
 import type { VideoCodecOut } from '@build/codecs/video/index';
 import type { JobContext } from '@build/context';
 import type { SourcePlan } from '@build/inputs';
@@ -59,7 +53,11 @@ export function buildVc3(
   const [profile, pixFmt] = classEntry;
   codecArgs.push(['profile:v', profile], ['pix_fmt:v', pixFmt]);
 
-  jobContext.warn(`${path}.Vc3Class`, `VC3 class ${vc3Class} mapped to DNxHR profile ${profile} (${pixFmt}); DNxHR encodes any resolution/frame rate, approximating the class's nominal DNxHD bitrate.`, 'note');
+  jobContext.warn(
+    `${path}.Vc3Class`,
+    `VC3 class ${vc3Class} mapped to DNxHR profile ${profile} (${pixFmt}); DNxHR encodes any resolution/frame rate, approximating the class's nominal DNxHD bitrate.`,
+    'note',
+  );
 
   return { codecArgs, filters };
 }

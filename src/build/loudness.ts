@@ -89,10 +89,15 @@ export function parseLoudnormMeasurement(stderr: string): MeasuredLoudness | nul
  * when input i has no valid measurement). Returns the command unchanged when it
  * carries no token.
  */
-export function applyLoudnessMeasurements(command: FfmpegCommand, measurementsByInputIndex: Map<number, MeasuredLoudness | null>): FfmpegCommand {
+export function applyLoudnessMeasurements(
+  command: FfmpegCommand,
+  measurementsByInputIndex: Map<number, MeasuredLoudness | null>,
+): FfmpegCommand {
   if (!command.args.some((arg) => arg.includes('@@LOUDNESS_MEASUREMENT_'))) return command;
   const args = command.args.map((arg) =>
-    arg.replace(LOUDNESS_MEASUREMENT_TOKEN_PATTERN, (_token, inputIndex: string) => loudnessSegmentFor(measurementsByInputIndex.get(Number(inputIndex)) ?? null)),
+    arg.replace(LOUDNESS_MEASUREMENT_TOKEN_PATTERN, (_token, inputIndex: string) =>
+      loudnessSegmentFor(measurementsByInputIndex.get(Number(inputIndex)) ?? null),
+    ),
   );
   return { ...command, args, command: args.map(shellQuote).join(' ') };
 }

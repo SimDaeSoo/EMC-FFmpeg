@@ -7,11 +7,7 @@ import type { JobContext } from '@build/context';
 import { handled, unsupported, type CoverageDecl } from '@registry/helpers';
 import type { KeyValueArg } from '@types';
 
-export function buildMp2(
-  mp2Settings: Mp2Settings | undefined,
-  jobContext: JobContext,
-  path: string,
-): AudioCodecOut {
+export function buildMp2(mp2Settings: Mp2Settings | undefined, jobContext: JobContext, path: string): AudioCodecOut {
   const settings = mp2Settings ?? {};
   const codecArgs: KeyValueArg[] = [['c:a', 'mp2']];
   // Console defaults: 192 kbps / 2 ch / 48 kHz.

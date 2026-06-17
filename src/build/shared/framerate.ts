@@ -21,7 +21,10 @@ export interface FramerateOut {
 
 export function framerateArgs(framerateFields: FramerateFields, jobContext: JobContext, path: string): FramerateOut {
   const result: FramerateOut = { filters: [], codecArgs: [] };
-  if (framerateFields.FramerateControl === 'SPECIFIED' || (framerateFields.FramerateNumerator && framerateFields.FramerateControl !== 'INITIALIZE_FROM_SOURCE')) {
+  if (
+    framerateFields.FramerateControl === 'SPECIFIED' ||
+    (framerateFields.FramerateNumerator && framerateFields.FramerateControl !== 'INITIALIZE_FROM_SOURCE')
+  ) {
     const numerator = framerateFields.FramerateNumerator ?? 30;
     const denominator = framerateFields.FramerateDenominator ?? 1;
     const fps = `${numerator}/${denominator}`;
@@ -41,8 +44,7 @@ export function framerateArgs(framerateFields: FramerateFields, jobContext: JobC
     // left unconformed in practice. result.fps is still returned for GOP-in-
     // seconds math; only the redundant filter is omitted.
     const targetFps = numerator / denominator;
-    const sourceAlreadyAtTarget = jobContext.timelineFpsFromProbe
-      && Math.abs(jobContext.timelineFps - targetFps) < 0.01;
+    const sourceAlreadyAtTarget = jobContext.timelineFpsFromProbe && Math.abs(jobContext.timelineFps - targetFps) < 0.01;
     if (!sourceAlreadyAtTarget) {
       switch (framerateFields.FramerateConversionAlgorithm) {
         case 'INTERPOLATE':
@@ -94,7 +96,12 @@ export interface InterlaceOptions {
   skipDctFlags?: boolean;
 }
 
-export function interlaceArgs(interlaceFields: InterlaceFields, jobContext: JobContext, path: string, options: InterlaceOptions = {}): { filters: string[]; codecArgs: KeyValueArg[] } {
+export function interlaceArgs(
+  interlaceFields: InterlaceFields,
+  jobContext: JobContext,
+  path: string,
+  options: InterlaceOptions = {},
+): { filters: string[]; codecArgs: KeyValueArg[] } {
   const filters: string[] = [];
   const codecArgs: KeyValueArg[] = [];
   const dctFlags = options.skipDctFlags ? [] : ([['flags:v', '+ildct+ilme']] as KeyValueArg[]);
@@ -120,10 +127,18 @@ export function interlaceArgs(interlaceFields: InterlaceFields, jobContext: JobC
   }
   if (interlaceFields.Telecine === 'HARD') filters.push('telecine=pattern=23');
   else if (interlaceFields.Telecine === 'SOFT') {
-    jobContext.warn(`${path}.Telecine`, 'SOFT telecine (repeat flags only) is encoder-dependent; ffmpeg applies hard telecine or none. Skipped.', 'partial');
+    jobContext.warn(
+      `${path}.Telecine`,
+      'SOFT telecine (repeat flags only) is encoder-dependent; ffmpeg applies hard telecine or none. Skipped.',
+      'partial',
+    );
   }
   if (interlaceFields.ScanTypeConversionMode === 'INTERLACED_OPTIMIZE') {
-    jobContext.warn(`${path}.ScanTypeConversionMode`, 'INTERLACED_OPTIMIZE hint has no ffmpeg equivalent; standard interlacing applied.', 'note');
+    jobContext.warn(
+      `${path}.ScanTypeConversionMode`,
+      'INTERLACED_OPTIMIZE hint has no ffmpeg equivalent; standard interlacing applied.',
+      'note',
+    );
   }
   return { filters, codecArgs };
 }

@@ -7,13 +7,7 @@
  * signaling) is not guaranteed.
  */
 import type { AvcIntraSettings, VideoDescription } from '@aws-sdk/client-mediaconvert';
-import {
-  framerateArgs,
-  framerateCoverage,
-  interlaceArgs,
-  interlaceCoverage,
-  slowPalFilters,
-} from '@build/codecs/video/common';
+import { framerateArgs, framerateCoverage, interlaceArgs, interlaceCoverage, slowPalFilters } from '@build/codecs/video/common';
 import type { VideoCodecOut } from '@build/codecs/video/index';
 import type { JobContext } from '@build/context';
 import type { SourcePlan } from '@build/inputs';
@@ -67,7 +61,11 @@ export function buildAvcIntra(
   codecArgs.push(['preset:v', 'slow']);
   codecArgs.push(['x264-params:v', x264Params.join(':')]);
 
-  jobContext.warn(`${path}.AvcIntraClass`, 'AVC-Intra approximated with libx264 all-intra (keyint=1) at the nominal class bitrate; Panasonic/SMPTE AVC-Intra signaling and exact rate constraints are not reproduced.', 'partial');
+  jobContext.warn(
+    `${path}.AvcIntraClass`,
+    'AVC-Intra approximated with libx264 all-intra (keyint=1) at the nominal class bitrate; Panasonic/SMPTE AVC-Intra signaling and exact rate constraints are not reproduced.',
+    'partial',
+  );
 
   return { codecArgs, filters, twoPass };
 }

@@ -12,11 +12,7 @@
  *   - EMBEDDED 608/708 pass through the encoded video automatically (libx264
  *     A/53 SEI) and need no stream.
  */
-import type {
-  BurninDestinationSettings,
-  CaptionDescription,
-  Output,
-} from '@aws-sdk/client-mediaconvert';
+import type { BurninDestinationSettings, CaptionDescription, Output } from '@aws-sdk/client-mediaconvert';
 import { burninForceStyle, escapeFilterArg } from '@build/captions/style';
 import type { JobContext } from '@build/context';
 import type { CaptionResolved, SourcePlan } from '@build/inputs';
@@ -56,16 +52,25 @@ export function buildCaptionStreams(
     const destinationSettings = captionDescription.DestinationSettings;
     const type =
       destinationSettings?.DestinationType ??
-      (destinationSettings?.BurninDestinationSettings ? 'BURN_IN'
-        : destinationSettings?.SrtDestinationSettings ? 'SRT'
-        : destinationSettings?.WebvttDestinationSettings ? 'WEBVTT'
-        : destinationSettings?.TtmlDestinationSettings ? 'TTML'
-        : destinationSettings?.ImscDestinationSettings ? 'IMSC'
-        : destinationSettings?.DvbSubDestinationSettings ? 'DVB_SUB'
-        : destinationSettings?.EmbeddedDestinationSettings ? 'EMBEDDED'
-        : destinationSettings?.SccDestinationSettings ? 'SCC'
-        : destinationSettings?.TeletextDestinationSettings ? 'TELETEXT'
-        : undefined);
+      (destinationSettings?.BurninDestinationSettings
+        ? 'BURN_IN'
+        : destinationSettings?.SrtDestinationSettings
+          ? 'SRT'
+          : destinationSettings?.WebvttDestinationSettings
+            ? 'WEBVTT'
+            : destinationSettings?.TtmlDestinationSettings
+              ? 'TTML'
+              : destinationSettings?.ImscDestinationSettings
+                ? 'IMSC'
+                : destinationSettings?.DvbSubDestinationSettings
+                  ? 'DVB_SUB'
+                  : destinationSettings?.EmbeddedDestinationSettings
+                    ? 'EMBEDDED'
+                    : destinationSettings?.SccDestinationSettings
+                      ? 'SCC'
+                      : destinationSettings?.TeletextDestinationSettings
+                        ? 'TELETEXT'
+                        : undefined);
 
     const selectorName = captionDescription.CaptionSelectorName;
     const resolved = selectorName ? sourcePlan.captionSrc(selectorName) : null;
@@ -94,7 +99,11 @@ export function buildCaptionStreams(
         embeddedPassthrough(captionDescription, resolved, type, jobContext, captionPath);
         break;
       case 'SCC':
-        jobContext.warn(captionPath, 'SCC caption output is not supported (ffmpeg has no SCC encoder or muxer); consider an SRT or embedded destination instead.', 'partial');
+        jobContext.warn(
+          captionPath,
+          'SCC caption output is not supported (ffmpeg has no SCC encoder or muxer); consider an SRT or embedded destination instead.',
+          'partial',
+        );
         break;
       case 'TELETEXT':
         jobContext.warn(captionPath, 'Teletext caption output is not supported (ffmpeg has no teletext encoder).', 'partial');
@@ -119,7 +128,9 @@ function burnIn(
   jobContext: JobContext,
   captionPath: string,
 ): void {
-  const style = burninSettings ? burninForceStyle(burninSettings, jobContext, `${captionPath}.DestinationSettings.BurninDestinationSettings`) : null;
+  const style = burninSettings
+    ? burninForceStyle(burninSettings, jobContext, `${captionPath}.DestinationSettings.BurninDestinationSettings`)
+    : null;
 
   if (resolved?.kind === 'file' && resolved.fileUrl) {
     let subtitlesFilter = `subtitles='${escapeFilterArg(resolved.fileUrl)}'`;
@@ -132,7 +143,11 @@ function burnIn(
     // Embedded 608/708 burn-in needs the captions rendered into a timed-text
     // file first; the subtitles= filter cannot read a lavfi subcc pad directly,
     // and the overlay wiring used elsewhere expects a single video pad.
-    jobContext.warn(captionPath, 'Burning in embedded 608/708 captions requires a two-step workflow: first extract them to an SRT file (ffmpeg -i SRC -map 0:s:0 captions.srt), then burn that file in with subtitles=. No single-command burn-in is emitted.', 'partial');
+    jobContext.warn(
+      captionPath,
+      'Burning in embedded 608/708 captions requires a two-step workflow: first extract them to an SRT file (ffmpeg -i SRC -map 0:s:0 captions.srt), then burn that file in with subtitles=. No single-command burn-in is emitted.',
+      'partial',
+    );
     return;
   }
 
@@ -140,7 +155,11 @@ function burnIn(
     // graphic (DVB/teletext) or ancillary subtitle stream: libass cannot
     // rasterize from a bitmap stream specifier, and movie= cannot reliably
     // expose only the subtitle pad for overlay wiring.
-    jobContext.warn(captionPath, 'Burn-in from an embedded/graphic subtitle stream is not supported in a single command; extract the subtitle track to a sidecar file first, then burn it in with subtitles=.', 'partial');
+    jobContext.warn(
+      captionPath,
+      'Burn-in from an embedded/graphic subtitle stream is not supported in a single command; extract the subtitle track to a sidecar file first, then burn it in with subtitles=.',
+      'partial',
+    );
     return;
   }
 
@@ -159,11 +178,19 @@ function sidecarText(
 ): void {
   const subtitleSource = resolved?.spec;
   if (!subtitleSource) {
-    jobContext.warn(captionPath, `Caption selector could not be resolved to a subtitle stream; ${extension.toUpperCase()} sidecar not produced.`, 'note');
+    jobContext.warn(
+      captionPath,
+      `Caption selector could not be resolved to a subtitle stream; ${extension.toUpperCase()} sidecar not produced.`,
+      'note',
+    );
     return;
   }
   if (resolved?.kind === 'stream' && resolvedIsGraphic(resolved)) {
-    jobContext.warn(captionPath, `Converting a graphic (bitmap) subtitle source to text ${extension.toUpperCase()} requires OCR, which ffmpeg cannot perform.`, 'partial');
+    jobContext.warn(
+      captionPath,
+      `Converting a graphic (bitmap) subtitle source to text ${extension.toUpperCase()} requires OCR, which ffmpeg cannot perform.`,
+      'partial',
+    );
     return;
   }
   const stream: StreamBuild = {
@@ -190,7 +217,11 @@ function muxedDvbSub(
     return;
   }
   if (!MUXED_SUB_CONTAINERS.has(containerExt)) {
-    jobContext.warn(captionPath, `DVB-Sub output requires a transport-stream/Matroska container; the current container (.${containerExt || '?'}) cannot carry a dvb_subtitle stream.`, 'partial');
+    jobContext.warn(
+      captionPath,
+      `DVB-Sub output requires a transport-stream/Matroska container; the current container (.${containerExt || '?'}) cannot carry a dvb_subtitle stream.`,
+      'partial',
+    );
     return;
   }
   captionBuild.streams.push({
@@ -210,9 +241,17 @@ function embeddedPassthrough(
   captionPath: string,
 ): void {
   if (type !== 'EMBEDDED') {
-    jobContext.warn(captionPath, `${type}: SCTE-20 caption signalling is not emitted; only the embedded 608/708 captions pass through (via the encoder's A/53 SEI).`, 'partial');
+    jobContext.warn(
+      captionPath,
+      `${type}: SCTE-20 caption signalling is not emitted; only the embedded 608/708 captions pass through (via the encoder's A/53 SEI).`,
+      'partial',
+    );
   }
-  jobContext.warn(captionPath, 'Embedded 608/708 captions pass through into the encoded video automatically via the A/53 caption SEI (libx264/libx265 a53cc, enabled by default) when the source carries captions. No separate caption stream is added.', 'note');
+  jobContext.warn(
+    captionPath,
+    'Embedded 608/708 captions pass through into the encoded video automatically via the A/53 caption SEI (libx264/libx265 a53cc, enabled by default) when the source carries captions. No separate caption stream is added.',
+    'note',
+  );
 }
 
 // --------------------------------------------------------------- helpers
@@ -289,7 +328,9 @@ export const coverage: CoverageDecl = {
 
   // ---- WebvttDestinationSettings
   'WebvttDestinationSettings.StylePassthrough': handled('webvtt encoder passes through cue styling'),
-  'WebvttDestinationSettings.Accessibility': unsupported('CHARACTERISTICS/accessibility manifest signalling is added by the packager, not the webvtt muxer'),
+  'WebvttDestinationSettings.Accessibility': unsupported(
+    'CHARACTERISTICS/accessibility manifest signalling is added by the packager, not the webvtt muxer',
+  ),
 
   // ---- TtmlDestinationSettings
   'TtmlDestinationSettings.StylePassthrough': handled('ttml muxer carries styling from the source'),
@@ -299,18 +340,32 @@ export const coverage: CoverageDecl = {
   'ImscDestinationSettings.Accessibility': unsupported('IMSC accessibility manifest signalling is added by the packager, not the muxer'),
 
   // ---- EmbeddedDestinationSettings
-  'EmbeddedDestinationSettings.Destination608ChannelNumber': unsupported('the encoder writes captions to CC1 via A/53 SEI; output 608 channel remapping is not possible'),
-  'EmbeddedDestinationSettings.Destination708ServiceNumber': unsupported('output 708 service number assignment is not configurable in ffmpeg'),
+  'EmbeddedDestinationSettings.Destination608ChannelNumber': unsupported(
+    'the encoder writes captions to CC1 via A/53 SEI; output 608 channel remapping is not possible',
+  ),
+  'EmbeddedDestinationSettings.Destination708ServiceNumber': unsupported(
+    'output 708 service number assignment is not configurable in ffmpeg',
+  ),
 
   // ---- DvbSubDestinationSettings (dvbsub encoder re-encodes decoded bitmaps)
-  'DvbSubDestinationSettings.SubtitlingType': unsupported('the dvbsub encoder does not expose the subtitling type (standard vs hearing-impaired) descriptor'),
-  'DvbSubDestinationSettings.DdsHandling': unsupported('display definition segment handling is not configurable in the ffmpeg dvbsub encoder'),
+  'DvbSubDestinationSettings.SubtitlingType': unsupported(
+    'the dvbsub encoder does not expose the subtitling type (standard vs hearing-impaired) descriptor',
+  ),
+  'DvbSubDestinationSettings.DdsHandling': unsupported(
+    'display definition segment handling is not configurable in the ffmpeg dvbsub encoder',
+  ),
   'DvbSubDestinationSettings.DdsXCoordinate': unsupported('DDS display-window offset is not configurable in the ffmpeg dvbsub encoder'),
   'DvbSubDestinationSettings.DdsYCoordinate': unsupported('DDS display-window offset is not configurable in the ffmpeg dvbsub encoder'),
   'DvbSubDestinationSettings.Width': unsupported('the dvbsub encoder preserves the source bitmap dimensions; output width is not settable'),
-  'DvbSubDestinationSettings.Height': unsupported('the dvbsub encoder preserves the source bitmap dimensions; output height is not settable'),
-  'DvbSubDestinationSettings.StylePassthrough': unsupported('the dvbsub encoder re-encodes decoded bitmaps; input style passthrough is not applicable'),
-  'DvbSubDestinationSettings.FontSize': unsupported('text styling is not applied: the dvbsub encoder rasterizes from already-decoded bitmaps, not text'),
+  'DvbSubDestinationSettings.Height': unsupported(
+    'the dvbsub encoder preserves the source bitmap dimensions; output height is not settable',
+  ),
+  'DvbSubDestinationSettings.StylePassthrough': unsupported(
+    'the dvbsub encoder re-encodes decoded bitmaps; input style passthrough is not applicable',
+  ),
+  'DvbSubDestinationSettings.FontSize': unsupported(
+    'text styling is not applied: the dvbsub encoder rasterizes from already-decoded bitmaps, not text',
+  ),
   'DvbSubDestinationSettings.FontColor': unsupported('text styling is not applied by the bitmap-based dvbsub encoder'),
   'DvbSubDestinationSettings.HexFontColor': unsupported('text styling is not applied by the bitmap-based dvbsub encoder'),
   'DvbSubDestinationSettings.FontOpacity': unsupported('text styling is not applied by the bitmap-based dvbsub encoder'),

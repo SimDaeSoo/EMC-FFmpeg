@@ -26,11 +26,7 @@ const VBR_QUALITY: Record<string, string> = {
   HIGH: '2',
 };
 
-export function buildAac(
-  aacSettings: AacSettings | undefined,
-  jobContext: JobContext,
-  path: string,
-): AudioCodecOut {
+export function buildAac(aacSettings: AacSettings | undefined, jobContext: JobContext, path: string): AudioCodecOut {
   const settings = aacSettings ?? {};
   const codecArgs: KeyValueArg[] = [['c:a', 'aac']];
 
@@ -58,11 +54,7 @@ export function buildAac(
       break;
     case 'XHE':
       codecArgs.push(['profile:a', 'aac_low']);
-      jobContext.warn(
-        `${path}.CodecProfile`,
-        'xHE-AAC (USAC) is not available in ffmpeg; encoding as AAC-LC instead.',
-        'partial',
-      );
+      jobContext.warn(`${path}.CodecProfile`, 'xHE-AAC (USAC) is not available in ffmpeg; encoding as AAC-LC instead.', 'partial');
       break;
   }
 
@@ -137,16 +129,10 @@ export const coverage: CoverageDecl = {
   'AacSettings.RawFormat': unsupported(
     'LATM/LOAS raw AAC framing is a muxer concern (the latm muxer) and is not selectable per audio stream',
   ),
-  'AacSettings.Specification': unsupported(
-    'MPEG-2 vs MPEG-4 ADTS signaling toggle is not exposed by the ffmpeg AAC encoder',
-  ),
+  'AacSettings.Specification': unsupported('MPEG-2 vs MPEG-4 ADTS signaling toggle is not exposed by the ffmpeg AAC encoder'),
   'AacSettings.LoudnessMeasurementMode': unsupported(
     'xHE-AAC loudness measurement mode (program/anchor) requires the unavailable xHE-AAC encoder',
   ),
-  'AacSettings.RapInterval': unsupported(
-    'xHE-AAC random-access-point interval requires the unavailable xHE-AAC encoder',
-  ),
-  'AacSettings.TargetLoudnessRange': unsupported(
-    'xHE-AAC loudness target requires the unavailable xHE-AAC encoder',
-  ),
+  'AacSettings.RapInterval': unsupported('xHE-AAC random-access-point interval requires the unavailable xHE-AAC encoder'),
+  'AacSettings.TargetLoudnessRange': unsupported('xHE-AAC loudness target requires the unavailable xHE-AAC encoder'),
 };

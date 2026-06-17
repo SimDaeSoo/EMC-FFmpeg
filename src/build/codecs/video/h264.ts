@@ -107,7 +107,11 @@ export function buildH264(
   // below does not request -pass with -crf (x264 rejects the combination).
   let qvbrSinglePass = false;
   if (!h264Settings.RateControlMode && h264Settings.Bitrate === undefined && h264Settings.MaxBitrate === undefined) {
-    jobContext.warn(`${path}.RateControlMode`, 'No rate control mode or bitrate specified; ffmpeg will use libx264 defaults (CRF 23), which may not match MediaConvert.', 'partial');
+    jobContext.warn(
+      `${path}.RateControlMode`,
+      'No rate control mode or bitrate specified; ffmpeg will use libx264 defaults (CRF 23), which may not match MediaConvert.',
+      'partial',
+    );
   }
   switch (rateControlMode) {
     case 'CBR': {
@@ -124,7 +128,11 @@ export function buildH264(
       // runs two-pass ABR at the bitrate cap; without a cap there is no 2-pass
       // target, so keep single-pass CRF and clear the two-pass request below.
       if (h264Settings.QualityTuningLevel === 'MULTI_PASS_HQ' && bitrateCap) {
-        codecArgs.push(['b:v', String(bitrateCap)], ['maxrate:v', String(bitrateCap)], ['bufsize:v', String(h264Settings.HrdBufferSize ?? bitrateCap * 2)]);
+        codecArgs.push(
+          ['b:v', String(bitrateCap)],
+          ['maxrate:v', String(bitrateCap)],
+          ['bufsize:v', String(h264Settings.HrdBufferSize ?? bitrateCap * 2)],
+        );
       } else {
         const crf = qvbrToCrf(qvbrSettings?.QvbrQualityLevel ?? 7, qvbrSettings?.QvbrQualityLevelFineTune ?? 0);
         codecArgs.push(['crf:v', String(crf)]);
@@ -206,7 +214,11 @@ export function buildH264(
   // ---- scene change --------------------------------------------------------
   if (h264Settings.SceneChangeDetect === 'DISABLED') codecArgs.push(['sc_threshold:v', '0']);
   else if (h264Settings.SceneChangeDetect === 'TRANSITION_DETECTION') {
-    jobContext.warn(`${path}.SceneChangeDetect`, 'TRANSITION_DETECTION (graduated scene-change handling) is not available in x264; standard scene-cut detection is used.', 'partial');
+    jobContext.warn(
+      `${path}.SceneChangeDetect`,
+      'TRANSITION_DETECTION (graduated scene-change handling) is not available in x264; standard scene-cut detection is used.',
+      'partial',
+    );
   }
 
   // ---- slices --------------------------------------------------------------
@@ -214,7 +226,11 @@ export function buildH264(
 
   // ---- syntax / field encoding --------------------------------------------
   if (h264Settings.Syntax === 'RP2027') {
-    jobContext.warn(`${path}.Syntax`, 'RP2027 (SMPTE bitstream constraints for broadcast) cannot be signaled by x264; default syntax used.', 'partial');
+    jobContext.warn(
+      `${path}.Syntax`,
+      'RP2027 (SMPTE bitstream constraints for broadcast) cannot be signaled by x264; default syntax used.',
+      'partial',
+    );
   }
   // FieldEncoding only applies to interlaced output; MediaConvert ignores it
   // for InterlaceMode PROGRESSIVE (default) and emits progressive frames.
@@ -222,7 +238,11 @@ export function buildH264(
   if (interlacedOut && (h264Settings.FieldEncoding === 'PAFF' || h264Settings.FieldEncoding === 'MBAFF')) {
     x264Params.push('interlaced=1');
   } else if (interlacedOut && h264Settings.FieldEncoding === 'FORCE_FIELD') {
-    jobContext.warn(`${path}.FieldEncoding`, 'FORCE_FIELD (always picture-adaptive field coding) is not selectable in x264; encoder picks field/frame coding.', 'partial');
+    jobContext.warn(
+      `${path}.FieldEncoding`,
+      'FORCE_FIELD (always picture-adaptive field coding) is not selectable in x264; encoder picks field/frame coding.',
+      'partial',
+    );
   }
 
   // ---- HRD buffer fill -----------------------------------------------------
@@ -234,18 +254,30 @@ export function buildH264(
   if (h264Settings.Softness !== undefined && h264Settings.Softness !== 0) {
     const deadzone = Math.round((h264Settings.Softness / 128) * 32);
     x264Params.push(`deadzone-inter=${deadzone}`, `deadzone-intra=${deadzone}`);
-    jobContext.warn(`${path}.Softness`, 'Softness approximated via x264 deadzone-inter/intra; not an exact match for MediaConvert quantization softness.', 'partial');
+    jobContext.warn(
+      `${path}.Softness`,
+      'Softness approximated via x264 deadzone-inter/intra; not an exact match for MediaConvert quantization softness.',
+      'partial',
+    );
   }
 
   // ---- repeat PPS / SEI timecode ------------------------------------------
   if (h264Settings.RepeatPps === 'ENABLED') x264Params.push('repeat-headers=1');
   if (h264Settings.UnregisteredSeiTimecode === 'ENABLED') {
-    jobContext.warn(`${path}.UnregisteredSeiTimecode`, 'Unregistered SEI timecode insertion is not controllable in x264; timecode SEI is not written.', 'partial');
+    jobContext.warn(
+      `${path}.UnregisteredSeiTimecode`,
+      'Unregistered SEI timecode insertion is not controllable in x264; timecode SEI is not written.',
+      'partial',
+    );
   }
 
   // ---- WriteMp4PackagingType (AVC1 vs AVC3) -------------------------------
   if (h264Settings.WriteMp4PackagingType === 'AVC3') {
-    jobContext.warn(`${path}.WriteMp4PackagingType`, 'AVC3 (in-band parameter sets) packaging is not selectable via the ffmpeg CLI; AVC1 packaging is produced.', 'partial');
+    jobContext.warn(
+      `${path}.WriteMp4PackagingType`,
+      'AVC3 (in-band parameter sets) packaging is not selectable via the ffmpeg CLI; AVC1 packaging is produced.',
+      'partial',
+    );
   }
 
   // ---- bandwidth reduction filter -----------------------------------------
@@ -265,7 +297,11 @@ export function buildH264(
     case 'MULTI_PASS_HQ':
       codecArgs.push(['preset:v', 'slow']);
       if (qvbrSinglePass) {
-        jobContext.warn(`${path}.QualityTuningLevel`, 'QVBR without a bitrate cap cannot run two-pass in x264 (CRF is incompatible with -pass); using single-pass CRF.', 'note');
+        jobContext.warn(
+          `${path}.QualityTuningLevel`,
+          'QVBR without a bitrate cap cannot run two-pass in x264 (CRF is incompatible with -pass); using single-pass CRF.',
+          'note',
+        );
       } else {
         twoPass = { mode: 'generic', logId: outputId };
       }
@@ -319,8 +355,12 @@ export const coverage: CoverageDecl = {
   'H264Settings.WriteMp4PackagingType': handled('AVC1 default (AVC3 warns)'),
   'H264Settings.HrdBufferFinalFillPercentage': unsupported('x264 has no end-of-stream VBV fill target; only vbv-init is exposed'),
   'H264Settings.EndOfStreamMarkers': unsupported('AUD/EOS NAL insertion is not controllable via the ffmpeg/x264 CLI'),
-  'H264Settings.PerFrameMetrics': unsupported('per-frame quality metric reporting (PSNR/VMAF CSV) is a MediaConvert analysis feature, not an encode parameter'),
-  'H264Settings.SaliencyAwareEncoding': unsupported('saliency-aware (attention-based) bit allocation is a proprietary MediaConvert feature with no x264 equivalent'),
+  'H264Settings.PerFrameMetrics': unsupported(
+    'per-frame quality metric reporting (PSNR/VMAF CSV) is a MediaConvert analysis feature, not an encode parameter',
+  ),
+  'H264Settings.SaliencyAwareEncoding': unsupported(
+    'saliency-aware (attention-based) bit allocation is a proprietary MediaConvert feature with no x264 equivalent',
+  ),
 
   'H264QvbrSettings.QvbrQualityLevel': handled('mapped to -crf'),
   'H264QvbrSettings.QvbrQualityLevelFineTune': handled('refines the -crf mapping'),

@@ -61,11 +61,17 @@ export function buildOutputGroup(
 ): FfmpegCommand[] {
   const groupSettings = group.OutputGroupSettings;
   const path = `OutputGroups[${groupIndex}]`;
-  const type = groupSettings?.Type ?? (groupSettings?.HlsGroupSettings ? 'HLS_GROUP_SETTINGS'
-    : groupSettings?.DashIsoGroupSettings ? 'DASH_ISO_GROUP_SETTINGS'
-    : groupSettings?.CmafGroupSettings ? 'CMAF_GROUP_SETTINGS'
-    : groupSettings?.MsSmoothGroupSettings ? 'MS_SMOOTH_GROUP_SETTINGS'
-    : 'FILE_GROUP_SETTINGS');
+  const type =
+    groupSettings?.Type ??
+    (groupSettings?.HlsGroupSettings
+      ? 'HLS_GROUP_SETTINGS'
+      : groupSettings?.DashIsoGroupSettings
+        ? 'DASH_ISO_GROUP_SETTINGS'
+        : groupSettings?.CmafGroupSettings
+          ? 'CMAF_GROUP_SETTINGS'
+          : groupSettings?.MsSmoothGroupSettings
+            ? 'MS_SMOOTH_GROUP_SETTINGS'
+            : 'FILE_GROUP_SETTINGS');
 
   sourcePlan.useBuilder(baseBuilder); // reset lazy resolution to the group base
   const groupBuildArgs = { group, groupIndex, jobContext, baseBuilder, sourcePlan, jobFilters, path };
@@ -106,7 +112,9 @@ export const coverage: CoverageDecl = {
   'OutputGroupSettings.DashIsoGroupSettings': handled(),
   'OutputGroupSettings.CmafGroupSettings': handled(),
   'OutputGroupSettings.MsSmoothGroupSettings': handled(),
-  'OutputGroupSettings.PerFrameMetrics': unsupported('per-frame quality metrics are a MediaConvert reporting feature, not part of encoding'),
+  'OutputGroupSettings.PerFrameMetrics': unsupported(
+    'per-frame quality metrics are a MediaConvert reporting feature, not part of encoding',
+  ),
 
   'Output.VideoDescription': handled(),
   'Output.AudioDescriptions': handled(),

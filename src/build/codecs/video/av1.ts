@@ -2,11 +2,7 @@
  * AV1 -> libsvtav1.
  */
 import type { Av1Settings, VideoDescription } from '@aws-sdk/client-mediaconvert';
-import {
-  framerateArgs,
-  framerateCoverage,
-  gopKeyint,
-} from '@build/codecs/video/common';
+import { framerateArgs, framerateCoverage, gopKeyint } from '@build/codecs/video/common';
 import type { VideoCodecOut } from '@build/codecs/video/index';
 import type { JobContext } from '@build/context';
 import type { SourcePlan } from '@build/inputs';
@@ -54,10 +50,18 @@ export function buildAv1(
   if (av1Settings.MaxBitrate) {
     // SVT-AV1 capped CRF: mbr (max bitrate) in svtav1-params, in kbps.
     svtParams.push(`mbr=${Math.round(av1Settings.MaxBitrate / 1000)}`);
-    jobContext.warn(`${path}.MaxBitrate`, 'AV1 max bitrate applied as SVT-AV1 capped-CRF (mbr); the cap is approximate and requires a recent libsvtav1.', 'partial');
+    jobContext.warn(
+      `${path}.MaxBitrate`,
+      'AV1 max bitrate applied as SVT-AV1 capped-CRF (mbr); the cap is approximate and requires a recent libsvtav1.',
+      'partial',
+    );
   }
   if (av1Settings.RateControlMode && av1Settings.RateControlMode !== 'QVBR') {
-    jobContext.warn(`${path}.RateControlMode`, `MediaConvert only supports QVBR for AV1; treating ${av1Settings.RateControlMode} as QVBR.`, 'note');
+    jobContext.warn(
+      `${path}.RateControlMode`,
+      `MediaConvert only supports QVBR for AV1; treating ${av1Settings.RateControlMode} as QVBR.`,
+      'note',
+    );
   }
 
   // ---- GOP -----------------------------------------------------------------
@@ -81,7 +85,11 @@ export function buildAv1(
   if (av1Settings.Slices && av1Settings.Slices > 1) {
     const tileColumns = Math.max(0, Math.round(Math.log2(av1Settings.Slices)));
     svtParams.push(`tile-columns=${tileColumns}`);
-    jobContext.warn(`${path}.Slices`, 'AV1 has no slices; approximated with SVT-AV1 tile-columns (log2 of the requested slice count).', 'partial');
+    jobContext.warn(
+      `${path}.Slices`,
+      'AV1 has no slices; approximated with SVT-AV1 tile-columns (log2 of the requested slice count).',
+      'partial',
+    );
   }
 
   // ---- film grain synthesis ------------------------------------------------
@@ -103,8 +111,12 @@ export const coverage: CoverageDecl = {
   'Av1Settings.RateControlMode': handled('QVBR -> -crf'),
   'Av1Settings.Slices': handled('svtav1-params tile-columns approximation'),
   'Av1Settings.SpatialAdaptiveQuantization': handled('svtav1-params aq-mode'),
-  'Av1Settings.NumberBFramesBetweenReferenceFrames': unsupported('SVT-AV1 manages hierarchical references internally; explicit B-frame count is not exposed'),
-  'Av1Settings.PerFrameMetrics': unsupported('per-frame quality metric reporting is a MediaConvert analysis feature, not an encode parameter'),
+  'Av1Settings.NumberBFramesBetweenReferenceFrames': unsupported(
+    'SVT-AV1 manages hierarchical references internally; explicit B-frame count is not exposed',
+  ),
+  'Av1Settings.PerFrameMetrics': unsupported(
+    'per-frame quality metric reporting is a MediaConvert analysis feature, not an encode parameter',
+  ),
 
   'Av1QvbrSettings.QvbrQualityLevel': handled('mapped to -crf'),
   'Av1QvbrSettings.QvbrQualityLevelFineTune': handled('refines the -crf mapping'),

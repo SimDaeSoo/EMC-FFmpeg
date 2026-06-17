@@ -3,20 +3,8 @@
  * video generator, input filters. Produces a SourcePlan that output builders
  * use to reference source streams.
  */
-import type {
-  AudioSelector,
-  CaptionSelector,
-  Hdr10Metadata,
-  Input,
-  Rectangle,
-} from '@aws-sdk/client-mediaconvert';
-import {
-  CommandBuilder,
-  JobContext,
-  secondsToTime,
-  timecodeToSeconds,
-  wireChain,
-} from '@build/context';
+import type { AudioSelector, CaptionSelector, Hdr10Metadata, Input, Rectangle } from '@aws-sdk/client-mediaconvert';
+import { CommandBuilder, JobContext, secondsToTime, timecodeToSeconds, wireChain } from '@build/context';
 import { applyImageInserter } from '@build/filters/image-inserter';
 import { overlayBaseMatrix, resolveOutputMatrix } from '@build/filters/overlay-colorspace';
 import { applyVideoOverlays } from '@build/filters/video-overlays';
@@ -89,6 +77,23 @@ export class SourcePlan {
   }
 
   /**
+   * Total duration (s) of the stitched output timeline = the sum of every input
+   * segment's duration. Inputs are concatenated, so an encode runs this SUM, not
+   * the longest single input — using it as the progress total avoids the bar
+   * shooting past 100% on multi-input jobs. Null when any segment's duration is
+   * unknown (the caller then falls back to its own heuristic).
+   */
+  get outputDurationSeconds(): number | null {
+    if (this.segments.length === 0) return null;
+    let total = 0;
+    for (const segment of this.segments) {
+      if (segment.durationHint == null) return null;
+      total += segment.durationHint;
+    }
+    return total;
+  }
+
+  /**
    * Point lazy resolution (audio selector chains, caption inputs) at the
    * builder of the command being assembled. Group assemblers MUST call this
    * after cloning the base builder, otherwise lazily-added filter chains and
@@ -100,13 +105,19 @@ export class SourcePlan {
 
   private audioCache(): Map<string, string | null> {
     let cache = this.audioCaches.get(this.activeBuilder);
-    if (!cache) { cache = new Map(); this.audioCaches.set(this.activeBuilder, cache); }
+    if (!cache) {
+      cache = new Map();
+      this.audioCaches.set(this.activeBuilder, cache);
+    }
     return cache;
   }
 
   private captionCache(): Map<string, CaptionResolved | null> {
     let cache = this.captionCaches.get(this.activeBuilder);
-    if (!cache) { cache = new Map(); this.captionCaches.set(this.activeBuilder, cache); }
+    if (!cache) {
+      cache = new Map();
+      this.captionCaches.set(this.activeBuilder, cache);
+    }
     return cache;
   }
 
@@ -124,24 +135,26 @@ export class SourcePlan {
     this.selectorNames = Object.keys(firstInput.AudioSelectors ?? {});
     const firstInputUrl = this.jobContext.options.inputOverrides[0] ?? firstInput.FileInput ?? '';
     this.fallbackBase =
-      firstInputUrl.split('/').filter(Boolean).pop()?.replace(/\.[^.]+$/, '') || 'output';
+      firstInputUrl
+        .split('/')
+        .filter(Boolean)
+        .pop()
+        ?.replace(/\.[^.]+$/, '') || 'output';
     this.inputPosition = firstInput.Position;
     this.inputHdr10 = firstInput.VideoSelector?.Hdr10Metadata;
     this.maxLuminance = firstInput.VideoSelector?.MaxLuminance;
 
     // probe-derived facts about the follow-source input
-    const followSourceIndex = Math.min(
-      Math.max((this.jobContext.settings.FollowSource ?? 1) - 1, 0),
-      this.inputs.length - 1,
-    );
+    const followSourceIndex = Math.min(Math.max((this.jobContext.settings.FollowSource ?? 1) - 1, 0), this.inputs.length - 1);
     const followSourceProbe = this.jobContext.probe(followSourceIndex);
     this.colorTrc = followSourceProbe?.video?.colorTrc ?? null;
     this.videoFps = followSourceProbe?.video?.fps ?? null;
     this.sourceSar = followSourceProbe?.video?.sar ?? null;
     this.sourceRotation = followSourceProbe?.video?.rotation ?? null;
     this.sourceStartTime = followSourceProbe?.startTime ?? null;
-    const firstAudioProbe = followSourceProbe?.audio[0]
-      ?? this.inputs.map((_, inputIndex) => this.jobContext.probe(inputIndex)?.audio[0]).find((audioProbe) => audioProbe);
+    const firstAudioProbe =
+      followSourceProbe?.audio[0] ??
+      this.inputs.map((_, inputIndex) => this.jobContext.probe(inputIndex)?.audio[0]).find((audioProbe) => audioProbe);
     if (firstAudioProbe) {
       this.audioConform = {
         rate: firstAudioProbe.sampleRate || 48000,
@@ -184,9 +197,8 @@ export class SourcePlan {
     const videoParts: string[] = [];
     for (const segment of this.segments) {
       let videoBaseSource = this.videoBase(segment);
-      videoBaseSource = segment.videoFilters.length > 0
-        ? wireChain(this.builder, videoBaseSource, segment.videoFilters, 'vseg')
-        : `[${videoBaseSource}]`;
+      videoBaseSource =
+        segment.videoFilters.length > 0 ? wireChain(this.builder, videoBaseSource, segment.videoFilters, 'vseg') : `[${videoBaseSource}]`;
       videoParts.push(videoBaseSource);
     }
     const videoConcatLabel = this.builder.newLabel('vcat');
@@ -207,10 +219,7 @@ export class SourcePlan {
    * from the follow-source input specs (probe-driven; replaces the manual
    * normalization that concat would otherwise require).
    */
-  private conformSegments(
-    target: NonNullable<import('@probe').InputProbe['video']>,
-    followSourceIndex: number,
-  ): void {
+  private conformSegments(target: NonNullable<import('@probe').InputProbe['video']>, followSourceIndex: number): void {
     const targetSar = target.sar ?? '1:1';
     const targetFps = target.fpsRational ?? (target.fps ? String(target.fps) : null);
     // ffmpeg auto-rotates by default, so a ±90° input is DECODED with its width
@@ -218,7 +227,7 @@ export class SourcePlan {
     // conform against the display (rotation-adjusted) dimensions — otherwise the
     // scale targets the raster size and concat fails to reinit on the mismatch.
     const displayDims = (video: { width: number; height: number; rotation: number | null }): [number, number] =>
-      Math.abs((video.rotation ?? 0)) % 180 === 90 ? [video.height, video.width] : [video.width, video.height];
+      Math.abs(video.rotation ?? 0) % 180 === 90 ? [video.height, video.width] : [video.width, video.height];
     const [targetW, targetH] = displayDims(target);
     let conformedCount = 0;
     for (const segment of this.segments) {
@@ -306,9 +315,7 @@ export class SourcePlan {
           ['framerate', fps],
         ]);
       } else {
-        ffmpegInputIndex = builder.addInput(`color=black:s=${size}:r=${fps}:d=${durationSeconds}`, [
-          ['f', 'lavfi'],
-        ]);
+        ffmpegInputIndex = builder.addInput(`color=black:s=${size}:r=${fps}:d=${durationSeconds}`, [['f', 'lavfi']]);
       }
       const audioInputIndex = builder.addInput(
         `anullsrc=r=${videoGenerator.SampleRate ?? 48000}:cl=${
@@ -408,18 +415,20 @@ export class SourcePlan {
     // remapping so the encoder writes the same VUI as MediaConvert.
     if (this.jobContext.probe(inputIndex)?.video?.colorRange === 'pc') {
       filters.push('setrange=limited');
-      jobContext.warn(
-        `${path}`,
-        'Full-range input re-tagged as limited range without remapping (MediaConvert behavior).',
-        'note',
-      );
+      jobContext.warn(`${path}`, 'Full-range input re-tagged as limited range without remapping (MediaConvert behavior).', 'note');
     }
 
     // rotation first (matches MediaConvert behavior)
     switch (videoSelector?.Rotate) {
-      case 'DEGREES_90': filters.push('transpose=1'); break;
-      case 'DEGREES_180': filters.push('hflip', 'vflip'); break;
-      case 'DEGREES_270': filters.push('transpose=2'); break;
+      case 'DEGREES_90':
+        filters.push('transpose=1');
+        break;
+      case 'DEGREES_180':
+        filters.push('hflip', 'vflip');
+        break;
+      case 'DEGREES_270':
+        filters.push('transpose=2');
+        break;
       // AUTO / DEGREE_0: ffmpeg autorotates by default, which matches
       // MediaConvert for most sources (a few SD cases where MediaConvert keeps
       // the raster instead are an unresolved metadata-interpretation difference)
@@ -474,7 +483,9 @@ export class SourcePlan {
       }
       if (input.DenoiseFilter === 'ENABLED' || (forceFilters && input.DenoiseFilter !== 'DISABLED')) {
         const denoiseStrength = 2 + strength;
-        filters.push(`hqdn3d=${denoiseStrength}:${denoiseStrength}:${Math.ceil(denoiseStrength * 1.5)}:${Math.ceil(denoiseStrength * 1.5)}`);
+        filters.push(
+          `hqdn3d=${denoiseStrength}:${denoiseStrength}:${Math.ceil(denoiseStrength * 1.5)}:${Math.ceil(denoiseStrength * 1.5)}`,
+        );
       }
       if (input.AdvancedInputFilter === 'ENABLED') {
         const advancedSettings = input.AdvancedInputFilterSettings;
@@ -485,7 +496,10 @@ export class SourcePlan {
         if (advancedSettings?.AddTexture === 'ENABLED' || advancedSettings?.AddTexture === undefined) {
           filters.push('noise=alls=1:allf=t');
         }
-        jobContext.warn(`${path}.AdvancedInputFilter`, 'Approximated with hqdn3d/unsharp/noise; MediaConvert uses a proprietary ML filter.');
+        jobContext.warn(
+          `${path}.AdvancedInputFilter`,
+          'Approximated with hqdn3d/unsharp/noise; MediaConvert uses a proprietary ML filter.',
+        );
       }
     } else if (input.DeblockFilter === 'ENABLED' || input.DenoiseFilter === 'ENABLED') {
       jobContext.warn(`${path}.FilterEnable`, 'FilterEnable=DISABLE: deblock/denoise filters skipped.', 'note');
@@ -510,11 +524,7 @@ export class SourcePlan {
   }
 
   // ---- audio selectors ------------------------------------------------------
-  private resolveAudioSelector(
-    audioSelector: AudioSelector,
-    ffmpegInputIndex: number,
-    path: string,
-  ): string | null {
+  private resolveAudioSelector(audioSelector: AudioSelector, ffmpegInputIndex: number, path: string): string | null {
     const { jobContext, builder } = this;
     let specs: string[] = [];
     let inputIndex = ffmpegInputIndex;
@@ -525,8 +535,15 @@ export class SourcePlan {
       inputIndex = builder.addInput(audioSelector.ExternalAudioFileInput, args);
       specs = [`${inputIndex}:a:0`];
     } else {
-      const type = audioSelector.SelectorType
-        ?? (audioSelector.Pids?.length ? 'PID' : audioSelector.Tracks?.length ? 'TRACK' : audioSelector.LanguageCode ? 'LANGUAGE_CODE' : undefined);
+      const type =
+        audioSelector.SelectorType ??
+        (audioSelector.Pids?.length
+          ? 'PID'
+          : audioSelector.Tracks?.length
+            ? 'TRACK'
+            : audioSelector.LanguageCode
+              ? 'LANGUAGE_CODE'
+              : undefined);
       switch (type) {
         case 'PID':
           specs = (audioSelector.Pids ?? []).map((pid) => `${ffmpegInputIndex}:i:${pid}`);
@@ -543,7 +560,10 @@ export class SourcePlan {
           const renditionGroup = audioSelector.HlsRenditionGroupSettings;
           if (renditionGroup?.RenditionLanguageCode) {
             specs = [`${ffmpegInputIndex}:a:m:language:${renditionGroup.RenditionLanguageCode.toLowerCase()}`];
-            jobContext.warn(`${path}.HlsRenditionGroupSettings`, 'HLS rendition selected by language only; group-id/name matching is not possible with ffmpeg.');
+            jobContext.warn(
+              `${path}.HlsRenditionGroupSettings`,
+              'HLS rendition selected by language only; group-id/name matching is not possible with ffmpeg.',
+            );
           } else {
             specs = [`${ffmpegInputIndex}:a:0`];
             jobContext.warn(`${path}.HlsRenditionGroupSettings`, 'HLS rendition group selection approximated with the first audio stream.');
@@ -552,7 +572,11 @@ export class SourcePlan {
         }
         case 'ALL_PCM':
           specs = [`${ffmpegInputIndex}:a`];
-          jobContext.warn(`${path}.SelectorType`, 'ALL_PCM maps all audio streams; ffmpeg cannot merge an unknown number of PCM tracks into one.', 'partial');
+          jobContext.warn(
+            `${path}.SelectorType`,
+            'ALL_PCM maps all audio streams; ffmpeg cannot merge an unknown number of PCM tracks into one.',
+            'partial',
+          );
           break;
         default:
           specs = [`${ffmpegInputIndex}:a:0`];
@@ -578,11 +602,7 @@ export class SourcePlan {
 
     if (!audioSelector.ExternalAudioFileInput && audioSelector.Offset) {
       const offsetMs = audioSelector.Offset;
-      filters.push(
-        offsetMs > 0
-          ? `adelay=${offsetMs}:all=1`
-          : `atrim=start=${(-offsetMs / 1000).toFixed(3)},asetpts=PTS-STARTPTS`,
-      );
+      filters.push(offsetMs > 0 ? `adelay=${offsetMs}:all=1` : `atrim=start=${(-offsetMs / 1000).toFixed(3)},asetpts=PTS-STARTPTS`);
     }
     if (audioSelector.RemixSettings) {
       const panFilters = remixToPan(audioSelector.RemixSettings, jobContext, `${path}.RemixSettings`);
@@ -606,17 +626,13 @@ export class SourcePlan {
    * resets at every input boundary) measures and corrects loudness per input
    * even though AudioNormalizationSettings lives on the output.
    */
-  audioSrc(
-    name?: string,
-    perInputFilters?: string[] | ((jobInputIndex: number) => string[]),
-  ): string | null {
-    const filtersFunction = typeof perInputFilters === 'function'
-      ? perInputFilters
-      : () => (perInputFilters ?? []);
+  audioSrc(name?: string, perInputFilters?: string[] | ((jobInputIndex: number) => string[])): string | null {
+    const filtersFunction = typeof perInputFilters === 'function' ? perInputFilters : () => perInputFilters ?? [];
     const cache = this.audioCache();
-    const key = typeof perInputFilters === 'function'
-      ? `${name ?? ''}|fn:${this.fnId(perInputFilters)}`
-      : `${name ?? ''}|${(perInputFilters ?? []).join(',')}`;
+    const key =
+      typeof perInputFilters === 'function'
+        ? `${name ?? ''}|fn:${this.fnId(perInputFilters)}`
+        : `${name ?? ''}|${(perInputFilters ?? []).join(',')}`;
     if (cache.has(key)) return cache.get(key)!;
     const result = this.buildAudioSrc(name, filtersFunction);
     cache.set(key, result);
@@ -627,14 +643,14 @@ export class SourcePlan {
   private fnSeq = 0;
   private fnId(callback: object): number {
     let id = this.fnIds.get(callback);
-    if (id === undefined) { id = this.fnSeq++; this.fnIds.set(callback, id); }
+    if (id === undefined) {
+      id = this.fnSeq++;
+      this.fnIds.set(callback, id);
+    }
     return id;
   }
 
-  private buildAudioSrc(
-    name: string | undefined,
-    filtersFor: (jobInputIndex: number) => string[],
-  ): string | null {
+  private buildAudioSrc(name: string | undefined, filtersFor: (jobInputIndex: number) => string[]): string | null {
     const segments = this.segments;
     if (segments.length === 0) return null;
     const audioConform = this.audioConform;
@@ -667,10 +683,7 @@ export class SourcePlan {
       const rate = audioConform?.rate ?? 48000;
       const layout = audioConform?.layout ?? 'stereo';
       const durationSeconds = segment.durationHint ?? 1;
-      const inputIndex = this.activeBuilder.addInput(
-        `anullsrc=r=${rate}:cl=${layout}:d=${durationSeconds.toFixed(3)}`,
-        [['f', 'lavfi']],
-      );
+      const inputIndex = this.activeBuilder.addInput(`anullsrc=r=${rate}:cl=${layout}:d=${durationSeconds.toFixed(3)}`, [['f', 'lavfi']]);
       this.jobContext.warn(
         `Inputs[${segment.jobInputIndex}]`,
         `Input ${segment.jobInputIndex + 1} has no usable audio; ${durationSeconds.toFixed(1)}s of silence inserted to satisfy the requested audio output.`,
@@ -699,10 +712,7 @@ export class SourcePlan {
   }
 
   /** Per-segment selector / selector-group resolution (pre-stitch). */
-  private segmentAudioSrc(
-    segment: Segment,
-    name?: string,
-  ): { src: string; isFallback: boolean } | null {
+  private segmentAudioSrc(segment: Segment, name?: string): { src: string; isFallback: boolean } | null {
     const groups = this.inputs[0]?.AudioSelectorGroups ?? {};
     if (name && groups[name]) {
       const members = (groups[name].AudioSelectorNames ?? [])
@@ -723,11 +733,7 @@ export class SourcePlan {
       const selectorSource = segment.audio.get(name);
       if (selectorSource) return { src: selectorSource, isFallback: false };
       if (!hasNoAudio) {
-        this.jobContext.warn(
-          'AudioSourceName',
-          `Audio selector "${name}" not found; using default audio stream.`,
-          'note',
-        );
+        this.jobContext.warn('AudioSourceName', `Audio selector "${name}" not found; using default audio stream.`, 'note');
       }
     }
     const firstSelectorName = this.selectorNames[0];
@@ -765,7 +771,8 @@ export class SourcePlan {
     if (fileSourceSettings?.SourceFile) {
       const args: KeyValueArg[] = [];
       if (fileSourceSettings.TimeDelta) {
-        const seconds = fileSourceSettings.TimeDeltaUnits === 'MILLISECONDS' ? fileSourceSettings.TimeDelta / 1000 : fileSourceSettings.TimeDelta;
+        const seconds =
+          fileSourceSettings.TimeDeltaUnits === 'MILLISECONDS' ? fileSourceSettings.TimeDelta / 1000 : fileSourceSettings.TimeDelta;
         args.push(['itsoffset', String(seconds)]);
       }
       if (fileSourceSettings.Framerate?.FramerateNumerator && fileSourceSettings.Framerate.FramerateDenominator) {
@@ -782,10 +789,16 @@ export class SourcePlan {
       const inputIndex = builder.addInput(`movie='${escapeFilterPath(inputUrl)}'[out0+subcc]`, [['f', 'lavfi']]);
       const channelNumber = embeddedSourceSettings?.Source608ChannelNumber ?? 1;
       if (channelNumber !== 1) {
-        jobContext.warn(`${path}.SourceSettings.EmbeddedSourceSettings.Source608ChannelNumber`, 'ffmpeg cc decoder extracts CC1 only; other 608 channels are not selectable.');
+        jobContext.warn(
+          `${path}.SourceSettings.EmbeddedSourceSettings.Source608ChannelNumber`,
+          'ffmpeg cc decoder extracts CC1 only; other 608 channels are not selectable.',
+        );
       }
       if ((embeddedSourceSettings?.Source608TrackNumber ?? 1) !== 1) {
-        jobContext.warn(`${path}.SourceSettings.EmbeddedSourceSettings.Source608TrackNumber`, 'Only the first embedded caption track is extracted.');
+        jobContext.warn(
+          `${path}.SourceSettings.EmbeddedSourceSettings.Source608TrackNumber`,
+          'Only the first embedded caption track is extracted.',
+        );
       }
       return { kind: 'embedded-cc', spec: `${inputIndex}:s:0`, selector: captionSelector, channel: channelNumber };
     }
@@ -793,7 +806,10 @@ export class SourcePlan {
     const ancillarySourceSettings = sourceSettings?.AncillarySourceSettings;
     if (ancillarySourceSettings || sourceSettings?.SourceType === 'ANCILLARY') {
       if ((ancillarySourceSettings?.SourceAncillaryChannelNumber ?? 1) !== 1) {
-        jobContext.warn(`${path}.SourceSettings.AncillarySourceSettings.SourceAncillaryChannelNumber`, 'Only CC1 from ancillary data is extracted.');
+        jobContext.warn(
+          `${path}.SourceSettings.AncillarySourceSettings.SourceAncillaryChannelNumber`,
+          'Only CC1 from ancillary data is extracted.',
+        );
       }
       return { kind: 'stream', spec: `0:s:0`, selector: captionSelector };
     }
@@ -822,10 +838,17 @@ export class SourcePlan {
     const webvttSourceSettings = sourceSettings?.WebvttHlsSourceSettings;
     if (webvttSourceSettings || sourceSettings?.SourceType === 'WEBVTT') {
       if (webvttSourceSettings?.RenditionLanguageCode) {
-        return { kind: 'stream', spec: `0:s:m:language:${webvttSourceSettings.RenditionLanguageCode.toLowerCase()}`, selector: captionSelector };
+        return {
+          kind: 'stream',
+          spec: `0:s:m:language:${webvttSourceSettings.RenditionLanguageCode.toLowerCase()}`,
+          selector: captionSelector,
+        };
       }
       if (webvttSourceSettings?.RenditionGroupId || webvttSourceSettings?.RenditionName) {
-        jobContext.warn(`${path}.SourceSettings.WebvttHlsSourceSettings`, 'WebVTT rendition group-id/name matching is not possible; using the first subtitle stream.');
+        jobContext.warn(
+          `${path}.SourceSettings.WebvttHlsSourceSettings`,
+          'WebVTT rendition group-id/name matching is not possible; using the first subtitle stream.',
+        );
       }
       return { kind: 'stream', spec: '0:s:0', selector: captionSelector };
     }

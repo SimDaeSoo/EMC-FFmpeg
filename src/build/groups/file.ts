@@ -10,7 +10,11 @@ import type { FfmpegCommand, OutputFileBuild } from '@types';
 
 export function buildFileGroup(groupBuildArgs: GroupBuildArgs): FfmpegCommand[] {
   const { group, groupIndex, jobContext, baseBuilder, sourcePlan, jobFilters, path } = groupBuildArgs;
-  const groupOptions = fileGroupOpts(group.OutputGroupSettings?.FileGroupSettings, jobContext, `${path}.OutputGroupSettings.FileGroupSettings`);
+  const groupOptions = fileGroupOpts(
+    group.OutputGroupSettings?.FileGroupSettings,
+    jobContext,
+    `${path}.OutputGroupSettings.FileGroupSettings`,
+  );
   const commands: FfmpegCommand[] = [];
 
   (group.Outputs ?? []).forEach((output, outputIndex) => {
@@ -19,7 +23,13 @@ export function buildFileGroup(groupBuildArgs: GroupBuildArgs): FfmpegCommand[] 
     const outputPath = `${path}.Outputs[${outputIndex}]`;
     const container = containerArgs(output.ContainerSettings, jobContext, `${outputPath}.ContainerSettings`);
     const collected = collectOutputStreams(
-      output, jobContext, sourcePlan, jobFilters, `g${groupIndex}o${outputIndex}`, container.extension, outputPath,
+      output,
+      jobContext,
+      sourcePlan,
+      jobFilters,
+      `g${groupIndex}o${outputIndex}`,
+      container.extension,
+      outputPath,
     );
     if (collected.streams.length === 0) {
       jobContext.warn(outputPath, 'Output produced no streams; skipped.', 'note');
@@ -36,17 +46,26 @@ export function buildFileGroup(groupBuildArgs: GroupBuildArgs): FfmpegCommand[] 
       extension = 'jpg';
       muxArgs = muxArgs.filter(([key]) => key !== 'f');
       muxArgs.push(['f', 'image2']);
-      const base = resolveDestination(jobContext, groupOptions.destination, output.NameModifier, '', sourcePlan.fallbackBase)
-        .replace(/\.$/, '');
+      const base = resolveDestination(jobContext, groupOptions.destination, output.NameModifier, '', sourcePlan.fallbackBase).replace(
+        /\.$/,
+        '',
+      );
       destOverride = `${base}.%07d.jpg`;
     } else if ((output.ContainerSettings?.Container ?? 'MP4') === 'RAW' && !output.Extension) {
       // extension/muxer from the elementary stream type
       const audioCodec = output.AudioDescriptions?.[0]?.CodecSettings?.Codec;
       if (!collected.hasVideo && audioCodec) {
         const extensionMap: Record<string, [string, string]> = {
-          WAV: ['wav', 'wav'], AIFF: ['aif', 'aiff'], MP3: ['mp3', 'mp3'],
-          FLAC: ['flac', 'flac'], AAC: ['aac', 'adts'], OPUS: ['opus', 'ogg'],
-          VORBIS: ['ogg', 'ogg'], MP2: ['mp2', 'mp2'], AC3: ['ac3', 'ac3'], EAC3: ['eac3', 'eac3'],
+          WAV: ['wav', 'wav'],
+          AIFF: ['aif', 'aiff'],
+          MP3: ['mp3', 'mp3'],
+          FLAC: ['flac', 'flac'],
+          AAC: ['aac', 'adts'],
+          OPUS: ['opus', 'ogg'],
+          VORBIS: ['ogg', 'ogg'],
+          MP2: ['mp2', 'mp2'],
+          AC3: ['ac3', 'ac3'],
+          EAC3: ['eac3', 'eac3'],
         };
         const extensionEntry = extensionMap[audioCodec] ?? ['raw', ''];
         extension = extensionEntry[0];
@@ -54,15 +73,19 @@ export function buildFileGroup(groupBuildArgs: GroupBuildArgs): FfmpegCommand[] 
       }
     }
 
-    const dest = destOverride
-      ?? resolveDestination(jobContext, groupOptions.destination, output.NameModifier, extension, sourcePlan.fallbackBase);
+    const dest =
+      destOverride ?? resolveDestination(jobContext, groupOptions.destination, output.NameModifier, extension, sourcePlan.fallbackBase);
 
-    const outputs: OutputFileBuild[] = [
-      { dest, streams: collected.streams, muxArgs },
-    ];
+    const outputs: OutputFileBuild[] = [{ dest, streams: collected.streams, muxArgs }];
     for (const sidecar of collected.sidecars) {
       outputs.push({
-        dest: resolveDestination(jobContext, groupOptions.destination, sidecar.nameModifier ?? output.NameModifier, sidecar.extension, sourcePlan.fallbackBase),
+        dest: resolveDestination(
+          jobContext,
+          groupOptions.destination,
+          sidecar.nameModifier ?? output.NameModifier,
+          sidecar.extension,
+          sourcePlan.fallbackBase,
+        ),
         streams: [sidecar.stream],
         muxArgs: sidecar.muxArgs,
       });

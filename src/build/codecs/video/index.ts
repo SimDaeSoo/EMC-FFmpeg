@@ -6,10 +6,7 @@
  * VideoCodecSettings.Codec (falling back to whichever *Settings object is
  * present) and aggregates the per-codec coverage declarations.
  */
-import type {
-  VideoCodecSettings,
-  VideoDescription,
-} from '@aws-sdk/client-mediaconvert';
+import type { VideoCodecSettings, VideoDescription } from '@aws-sdk/client-mediaconvert';
 import type { JobContext } from '@build/context';
 import type { SourcePlan } from '@build/inputs';
 import { handled, type CoverageDecl } from '@registry/helpers';
@@ -58,13 +55,34 @@ export function buildVideoCodec(
     case 'H_265':
       return buildH265(videoCodecSettings.H265Settings ?? {}, videoDescription, jobContext, sourcePlan, outputId, `${path}.H265Settings`);
     case 'MPEG2':
-      return buildMpeg2(videoCodecSettings.Mpeg2Settings ?? {}, videoDescription, jobContext, sourcePlan, outputId, `${path}.Mpeg2Settings`);
+      return buildMpeg2(
+        videoCodecSettings.Mpeg2Settings ?? {},
+        videoDescription,
+        jobContext,
+        sourcePlan,
+        outputId,
+        `${path}.Mpeg2Settings`,
+      );
     case 'PRORES':
-      return buildProres(videoCodecSettings.ProresSettings ?? {}, videoDescription, jobContext, sourcePlan, outputId, `${path}.ProresSettings`);
+      return buildProres(
+        videoCodecSettings.ProresSettings ?? {},
+        videoDescription,
+        jobContext,
+        sourcePlan,
+        outputId,
+        `${path}.ProresSettings`,
+      );
     case 'AV1':
       return buildAv1(videoCodecSettings.Av1Settings ?? {}, videoDescription, jobContext, sourcePlan, outputId, `${path}.Av1Settings`);
     case 'AVC_INTRA':
-      return buildAvcIntra(videoCodecSettings.AvcIntraSettings ?? {}, videoDescription, jobContext, sourcePlan, outputId, `${path}.AvcIntraSettings`);
+      return buildAvcIntra(
+        videoCodecSettings.AvcIntraSettings ?? {},
+        videoDescription,
+        jobContext,
+        sourcePlan,
+        outputId,
+        `${path}.AvcIntraSettings`,
+      );
     case 'VP8':
       return buildVp8(videoCodecSettings.Vp8Settings ?? {}, videoDescription, jobContext, sourcePlan, outputId, `${path}.Vp8Settings`);
     case 'VP9':
@@ -74,30 +92,93 @@ export function buildVideoCodec(
     case 'XAVC':
       return buildXavc(videoCodecSettings.XavcSettings ?? {}, videoDescription, jobContext, sourcePlan, outputId, `${path}.XavcSettings`);
     case 'UNCOMPRESSED':
-      return buildUncompressed(videoCodecSettings.UncompressedSettings ?? {}, videoDescription, jobContext, sourcePlan, outputId, `${path}.UncompressedSettings`);
+      return buildUncompressed(
+        videoCodecSettings.UncompressedSettings ?? {},
+        videoDescription,
+        jobContext,
+        sourcePlan,
+        outputId,
+        `${path}.UncompressedSettings`,
+      );
     case 'GIF':
       return buildGif(videoCodecSettings.GifSettings ?? {}, videoDescription, jobContext, sourcePlan, outputId, `${path}.GifSettings`);
     case 'FRAME_CAPTURE':
-      return buildFrameCapture(videoCodecSettings.FrameCaptureSettings ?? {}, videoDescription, jobContext, sourcePlan, outputId, `${path}.FrameCaptureSettings`);
+      return buildFrameCapture(
+        videoCodecSettings.FrameCaptureSettings ?? {},
+        videoDescription,
+        jobContext,
+        sourcePlan,
+        outputId,
+        `${path}.FrameCaptureSettings`,
+      );
     case 'PASSTHROUGH':
-      return buildPassthrough(videoCodecSettings.PassthroughSettings, videoDescription, jobContext, sourcePlan, outputId, `${path}.PassthroughSettings`);
+      return buildPassthrough(
+        videoCodecSettings.PassthroughSettings,
+        videoDescription,
+        jobContext,
+        sourcePlan,
+        outputId,
+        `${path}.PassthroughSettings`,
+      );
   }
 
   // No Codec discriminator: fall back to whichever *Settings object is present.
-  if (videoCodecSettings.H264Settings) return buildH264(videoCodecSettings.H264Settings, videoDescription, jobContext, sourcePlan, outputId, `${path}.H264Settings`);
-  if (videoCodecSettings.H265Settings) return buildH265(videoCodecSettings.H265Settings, videoDescription, jobContext, sourcePlan, outputId, `${path}.H265Settings`);
-  if (videoCodecSettings.Mpeg2Settings) return buildMpeg2(videoCodecSettings.Mpeg2Settings, videoDescription, jobContext, sourcePlan, outputId, `${path}.Mpeg2Settings`);
-  if (videoCodecSettings.ProresSettings) return buildProres(videoCodecSettings.ProresSettings, videoDescription, jobContext, sourcePlan, outputId, `${path}.ProresSettings`);
-  if (videoCodecSettings.Av1Settings) return buildAv1(videoCodecSettings.Av1Settings, videoDescription, jobContext, sourcePlan, outputId, `${path}.Av1Settings`);
-  if (videoCodecSettings.AvcIntraSettings) return buildAvcIntra(videoCodecSettings.AvcIntraSettings, videoDescription, jobContext, sourcePlan, outputId, `${path}.AvcIntraSettings`);
-  if (videoCodecSettings.Vp8Settings) return buildVp8(videoCodecSettings.Vp8Settings, videoDescription, jobContext, sourcePlan, outputId, `${path}.Vp8Settings`);
-  if (videoCodecSettings.Vp9Settings) return buildVp9(videoCodecSettings.Vp9Settings, videoDescription, jobContext, sourcePlan, outputId, `${path}.Vp9Settings`);
-  if (videoCodecSettings.Vc3Settings) return buildVc3(videoCodecSettings.Vc3Settings, videoDescription, jobContext, sourcePlan, outputId, `${path}.Vc3Settings`);
-  if (videoCodecSettings.XavcSettings) return buildXavc(videoCodecSettings.XavcSettings, videoDescription, jobContext, sourcePlan, outputId, `${path}.XavcSettings`);
-  if (videoCodecSettings.UncompressedSettings) return buildUncompressed(videoCodecSettings.UncompressedSettings, videoDescription, jobContext, sourcePlan, outputId, `${path}.UncompressedSettings`);
-  if (videoCodecSettings.GifSettings) return buildGif(videoCodecSettings.GifSettings, videoDescription, jobContext, sourcePlan, outputId, `${path}.GifSettings`);
-  if (videoCodecSettings.FrameCaptureSettings) return buildFrameCapture(videoCodecSettings.FrameCaptureSettings, videoDescription, jobContext, sourcePlan, outputId, `${path}.FrameCaptureSettings`);
-  if (videoCodecSettings.PassthroughSettings) return buildPassthrough(videoCodecSettings.PassthroughSettings, videoDescription, jobContext, sourcePlan, outputId, `${path}.PassthroughSettings`);
+  if (videoCodecSettings.H264Settings)
+    return buildH264(videoCodecSettings.H264Settings, videoDescription, jobContext, sourcePlan, outputId, `${path}.H264Settings`);
+  if (videoCodecSettings.H265Settings)
+    return buildH265(videoCodecSettings.H265Settings, videoDescription, jobContext, sourcePlan, outputId, `${path}.H265Settings`);
+  if (videoCodecSettings.Mpeg2Settings)
+    return buildMpeg2(videoCodecSettings.Mpeg2Settings, videoDescription, jobContext, sourcePlan, outputId, `${path}.Mpeg2Settings`);
+  if (videoCodecSettings.ProresSettings)
+    return buildProres(videoCodecSettings.ProresSettings, videoDescription, jobContext, sourcePlan, outputId, `${path}.ProresSettings`);
+  if (videoCodecSettings.Av1Settings)
+    return buildAv1(videoCodecSettings.Av1Settings, videoDescription, jobContext, sourcePlan, outputId, `${path}.Av1Settings`);
+  if (videoCodecSettings.AvcIntraSettings)
+    return buildAvcIntra(
+      videoCodecSettings.AvcIntraSettings,
+      videoDescription,
+      jobContext,
+      sourcePlan,
+      outputId,
+      `${path}.AvcIntraSettings`,
+    );
+  if (videoCodecSettings.Vp8Settings)
+    return buildVp8(videoCodecSettings.Vp8Settings, videoDescription, jobContext, sourcePlan, outputId, `${path}.Vp8Settings`);
+  if (videoCodecSettings.Vp9Settings)
+    return buildVp9(videoCodecSettings.Vp9Settings, videoDescription, jobContext, sourcePlan, outputId, `${path}.Vp9Settings`);
+  if (videoCodecSettings.Vc3Settings)
+    return buildVc3(videoCodecSettings.Vc3Settings, videoDescription, jobContext, sourcePlan, outputId, `${path}.Vc3Settings`);
+  if (videoCodecSettings.XavcSettings)
+    return buildXavc(videoCodecSettings.XavcSettings, videoDescription, jobContext, sourcePlan, outputId, `${path}.XavcSettings`);
+  if (videoCodecSettings.UncompressedSettings)
+    return buildUncompressed(
+      videoCodecSettings.UncompressedSettings,
+      videoDescription,
+      jobContext,
+      sourcePlan,
+      outputId,
+      `${path}.UncompressedSettings`,
+    );
+  if (videoCodecSettings.GifSettings)
+    return buildGif(videoCodecSettings.GifSettings, videoDescription, jobContext, sourcePlan, outputId, `${path}.GifSettings`);
+  if (videoCodecSettings.FrameCaptureSettings)
+    return buildFrameCapture(
+      videoCodecSettings.FrameCaptureSettings,
+      videoDescription,
+      jobContext,
+      sourcePlan,
+      outputId,
+      `${path}.FrameCaptureSettings`,
+    );
+  if (videoCodecSettings.PassthroughSettings)
+    return buildPassthrough(
+      videoCodecSettings.PassthroughSettings,
+      videoDescription,
+      jobContext,
+      sourcePlan,
+      outputId,
+      `${path}.PassthroughSettings`,
+    );
 
   jobContext.warn(path, `Unrecognized video codec "${String(codec)}"; defaulting to libx264.`, 'note');
   return { codecArgs: [['c:v', 'libx264']], filters: [] };

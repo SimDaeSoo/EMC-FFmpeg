@@ -16,12 +16,14 @@ export function buildMssGroup(groupBuildArgs: GroupBuildArgs): FfmpegCommand[] {
   const streams: StreamBuild[] = [];
   (group.Outputs ?? []).forEach((output, outputIndex) => {
     const outputPath = `${path}.Outputs[${outputIndex}]`;
-    const collected = collectOutputStreams(
-      output, jobContext, sourcePlan, jobFilters, `g${groupIndex}o${outputIndex}`, 'ismv', outputPath,
-    );
+    const collected = collectOutputStreams(output, jobContext, sourcePlan, jobFilters, `g${groupIndex}o${outputIndex}`, 'ismv', outputPath);
     const subtitleStreams = collected.streams.filter((stream) => stream.kind === 'subtitle');
     if (subtitleStreams.length > 0) {
-      jobContext.warn(`${outputPath}.CaptionDescriptions`, 'Smooth Streaming caption tracks are not supported by the ffmpeg smoothstreaming muxer.', 'partial');
+      jobContext.warn(
+        `${outputPath}.CaptionDescriptions`,
+        'Smooth Streaming caption tracks are not supported by the ffmpeg smoothstreaming muxer.',
+        'partial',
+      );
     }
     streams.push(...collected.streams.filter((stream) => stream.kind !== 'subtitle'));
   });
@@ -29,8 +31,7 @@ export function buildMssGroup(groupBuildArgs: GroupBuildArgs): FfmpegCommand[] {
   if (streams.length === 0) return [];
 
   // smoothstreaming muxer writes a directory
-  const dest = resolveDestination(jobContext, groupOptions.destination, undefined, '', sourcePlan.fallbackBase)
-    .replace(/\.$/, '');
+  const dest = resolveDestination(jobContext, groupOptions.destination, undefined, '', sourcePlan.fallbackBase).replace(/\.$/, '');
   const muxArgs: KeyValueArg[] = [
     ['f', 'smoothstreaming'],
     ['min_frag_duration', String((groupOptions.segmentLength ?? 2) * 1_000_000)],

@@ -71,7 +71,11 @@ export function buildH265(
   // x265 cannot encode interlaced; the +ildct/+ilme flags from the helper are
   // x264-oriented, so drop them and warn instead.
   if (interlaceResult.codecArgs.length > 0) {
-    jobContext.warn(`${path}.InterlaceMode`, 'libx265 encodes progressive only; interlacing is approximated by the field-weaving filter but no interlaced HEVC stream flags are written.', 'partial');
+    jobContext.warn(
+      `${path}.InterlaceMode`,
+      'libx265 encodes progressive only; interlacing is approximated by the field-weaving filter but no interlaced HEVC stream flags are written.',
+      'partial',
+    );
   }
   filters.push(...slowPalFilters(h265Settings.SlowPal, jobContext, path));
 
@@ -99,7 +103,11 @@ export function buildH265(
       const bitrate = String(h265Settings.Bitrate ?? 5_000_000);
       const bufferSize = String(h265Settings.HrdBufferSize ?? h265Settings.Bitrate ?? 5_000_000);
       codecArgs.push(['b:v', bitrate]);
-      x265Params.push(`vbv-maxrate=${Math.round(Number(bitrate) / 1000)}`, `vbv-bufsize=${Math.round(Number(bufferSize) / 1000)}`, 'strict-cbr=1');
+      x265Params.push(
+        `vbv-maxrate=${Math.round(Number(bitrate) / 1000)}`,
+        `vbv-bufsize=${Math.round(Number(bufferSize) / 1000)}`,
+        'strict-cbr=1',
+      );
       break;
     }
     case 'QVBR': {
@@ -110,12 +118,18 @@ export function buildH265(
       // target, so keep single-pass CRF and clear the two-pass request below.
       if (h265Settings.QualityTuningLevel === 'MULTI_PASS_HQ' && bitrateCap) {
         codecArgs.push(['b:v', String(bitrateCap)]);
-        x265Params.push(`vbv-maxrate=${Math.round(bitrateCap / 1000)}`, `vbv-bufsize=${Math.round((h265Settings.HrdBufferSize ?? bitrateCap * 2) / 1000)}`);
+        x265Params.push(
+          `vbv-maxrate=${Math.round(bitrateCap / 1000)}`,
+          `vbv-bufsize=${Math.round((h265Settings.HrdBufferSize ?? bitrateCap * 2) / 1000)}`,
+        );
       } else {
         const crf = qvbrToCrf(qvbrSettings?.QvbrQualityLevel ?? 7, qvbrSettings?.QvbrQualityLevelFineTune ?? 0);
         codecArgs.push(['crf:v', String(crf)]);
         if (bitrateCap) {
-          x265Params.push(`vbv-maxrate=${Math.round(bitrateCap / 1000)}`, `vbv-bufsize=${Math.round((h265Settings.HrdBufferSize ?? bitrateCap * 2) / 1000)}`);
+          x265Params.push(
+            `vbv-maxrate=${Math.round(bitrateCap / 1000)}`,
+            `vbv-bufsize=${Math.round((h265Settings.HrdBufferSize ?? bitrateCap * 2) / 1000)}`,
+          );
         }
         if (h265Settings.QualityTuningLevel === 'MULTI_PASS_HQ') qvbrSinglePass = true;
       }
@@ -141,7 +155,8 @@ export function buildH265(
   else if (h265Settings.GopClosedCadence !== undefined) x265Params.push('open-gop=0');
 
   // ---- B-frames / refs -----------------------------------------------------
-  if (h265Settings.NumberBFramesBetweenReferenceFrames !== undefined) x265Params.push(`bframes=${h265Settings.NumberBFramesBetweenReferenceFrames}`);
+  if (h265Settings.NumberBFramesBetweenReferenceFrames !== undefined)
+    x265Params.push(`bframes=${h265Settings.NumberBFramesBetweenReferenceFrames}`);
   if (h265Settings.NumberReferenceFrames !== undefined) x265Params.push(`ref=${h265Settings.NumberReferenceFrames}`);
   if (h265Settings.GopBReference === 'ENABLED') x265Params.push('b-pyramid=1');
   else if (h265Settings.GopBReference === 'DISABLED') x265Params.push('b-pyramid=0');
@@ -171,19 +186,28 @@ export function buildH265(
   // ---- scene change --------------------------------------------------------
   if (h265Settings.SceneChangeDetect === 'DISABLED') x265Params.push('scenecut=0');
   else if (h265Settings.SceneChangeDetect === 'TRANSITION_DETECTION') {
-    jobContext.warn(`${path}.SceneChangeDetect`, 'TRANSITION_DETECTION is not available in x265; standard scenecut detection is used.', 'partial');
+    jobContext.warn(
+      `${path}.SceneChangeDetect`,
+      'TRANSITION_DETECTION is not available in x265; standard scenecut detection is used.',
+      'partial',
+    );
   }
 
   // ---- SAO / deblock -------------------------------------------------------
   if (h265Settings.SampleAdaptiveOffsetFilterMode === 'OFF') x265Params.push('sao=0');
-  else if (h265Settings.SampleAdaptiveOffsetFilterMode === 'ADAPTIVE' || h265Settings.SampleAdaptiveOffsetFilterMode === 'DEFAULT') x265Params.push('sao=1');
+  else if (h265Settings.SampleAdaptiveOffsetFilterMode === 'ADAPTIVE' || h265Settings.SampleAdaptiveOffsetFilterMode === 'DEFAULT')
+    x265Params.push('sao=1');
   if (h265Settings.Deblocking === 'DISABLED') x265Params.push('deblock=0:0:0', 'no-deblock=1');
 
   // ---- tiles ---------------------------------------------------------------
   if (h265Settings.Tiles === 'ENABLED') {
     const tileColumns = h265Settings.TileWidth ? Math.max(1, Math.round(h265Settings.TileWidth)) : 2;
     x265Params.push('uhd-bd=0');
-    jobContext.warn(`${path}.Tiles`, 'HEVC tiles approximated; x265 does not expose explicit tile column/row counts via -x265-params, so WPP/frame-threading is used instead.', 'partial');
+    jobContext.warn(
+      `${path}.Tiles`,
+      'HEVC tiles approximated; x265 does not expose explicit tile column/row counts via -x265-params, so WPP/frame-threading is used instead.',
+      'partial',
+    );
     void tileColumns;
   }
 
@@ -234,7 +258,11 @@ export function buildH265(
     case 'MULTI_PASS_HQ':
       codecArgs.push(['preset:v', 'slow']);
       if (qvbrSinglePass) {
-        jobContext.warn(`${path}.QualityTuningLevel`, 'QVBR without a bitrate cap cannot run two-pass in x265 (CRF is incompatible with pass=); using single-pass CRF.', 'note');
+        jobContext.warn(
+          `${path}.QualityTuningLevel`,
+          'QVBR without a bitrate cap cannot run two-pass in x265 (CRF is incompatible with pass=); using single-pass CRF.',
+          'note',
+        );
       } else {
         twoPass = { mode: 'x265', logId: outputId };
       }
@@ -290,7 +318,9 @@ export const coverage: CoverageDecl = {
   'H265Settings.Tiles': handled('approximated (no explicit tile grid in x265 CLI)'),
   'H265Settings.HrdBufferFinalFillPercentage': unsupported('x265 has no end-of-stream VBV fill target'),
   'H265Settings.EndOfStreamMarkers': unsupported('EOS/EOB NAL insertion is not controllable via the ffmpeg/x265 CLI'),
-  'H265Settings.PerFrameMetrics': unsupported('per-frame quality metric reporting is a MediaConvert analysis feature, not an encode parameter'),
+  'H265Settings.PerFrameMetrics': unsupported(
+    'per-frame quality metric reporting is a MediaConvert analysis feature, not an encode parameter',
+  ),
   'H265Settings.TemporalIds': unsupported('HEVC temporal sub-layer ID signaling is not exposed by x265'),
   'H265Settings.TileHeight': unsupported('explicit HEVC tile row height is not configurable via the x265 CLI'),
   'H265Settings.TileWidth': unsupported('explicit HEVC tile column width is not configurable via the x265 CLI'),

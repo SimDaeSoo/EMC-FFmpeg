@@ -51,11 +51,7 @@ const TABLE: Record<string, { format: string | null; extension: string }> = {
   RAW: { format: null, extension: 'raw' },
 };
 
-export function containerArgs(
-  containerSettings: ContainerSettings | undefined,
-  jobContext: JobContext,
-  path: string,
-): ContainerOut {
+export function containerArgs(containerSettings: ContainerSettings | undefined, jobContext: JobContext, path: string): ContainerOut {
   const container = containerSettings?.Container;
   const tableEntry = (container && TABLE[container]) || TABLE.MP4;
   const muxArgs: KeyValueArg[] = [];
@@ -81,10 +77,12 @@ export function containerArgs(
       if (containerSettings?.MovSettings) pushUnique(muxArgs, movArgs(containerSettings.MovSettings, jobContext, `${path}.MovSettings`));
       break;
     case 'M2TS':
-      if (containerSettings?.M2tsSettings) pushUnique(muxArgs, m2tsArgs(containerSettings.M2tsSettings, jobContext, `${path}.M2tsSettings`));
+      if (containerSettings?.M2tsSettings)
+        pushUnique(muxArgs, m2tsArgs(containerSettings.M2tsSettings, jobContext, `${path}.M2tsSettings`));
       break;
     case 'M3U8':
-      if (containerSettings?.M3u8Settings) pushUnique(muxArgs, m3u8Args(containerSettings.M3u8Settings, jobContext, `${path}.M3u8Settings`));
+      if (containerSettings?.M3u8Settings)
+        pushUnique(muxArgs, m3u8Args(containerSettings.M3u8Settings, jobContext, `${path}.M3u8Settings`));
       break;
     case 'F4V':
       // F4V is an MP4 brand; emit f4v major brand + faststart.
@@ -100,7 +98,11 @@ export function containerArgs(
       if (containerSettings?.MpdSettings) pushUnique(muxArgs, mpdArgs(containerSettings.MpdSettings));
       break;
     case 'RAW':
-      jobContext.warn(path, 'RAW container has no ffmpeg muxer; ffmpeg selects the format from the codec/extension. No -f is emitted.', 'note');
+      jobContext.warn(
+        path,
+        'RAW container has no ffmpeg muxer; ffmpeg selects the format from the codec/extension. No -f is emitted.',
+        'note',
+      );
       break;
     default:
       break;

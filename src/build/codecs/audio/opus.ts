@@ -12,11 +12,7 @@ import type { KeyValueArg } from '@types';
 
 const OPUS_RATES = new Set([48000, 24000, 16000, 12000, 8000]);
 
-export function buildOpus(
-  opusSettings: OpusSettings | undefined,
-  jobContext: JobContext,
-  path: string,
-): AudioCodecOut {
+export function buildOpus(opusSettings: OpusSettings | undefined, jobContext: JobContext, path: string): AudioCodecOut {
   const settings = opusSettings ?? {};
   const codecArgs: KeyValueArg[] = [['c:a', 'libopus']];
   const bitrate = bitrateArg(settings.Bitrate);

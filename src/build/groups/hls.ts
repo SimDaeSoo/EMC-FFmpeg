@@ -33,9 +33,7 @@ export function buildHlsGroup(groupBuildArgs: GroupBuildArgs): FfmpegCommand[] {
     const outputPath = `${path}.Outputs[${outputIndex}]`;
     const hlsSettings = output.OutputSettings?.HlsSettings ?? {};
     const container = containerArgs(output.ContainerSettings, jobContext, `${outputPath}.ContainerSettings`);
-    const collected = collectOutputStreams(
-      output, jobContext, sourcePlan, jobFilters, `g${groupIndex}o${outputIndex}`, 'm3u8', outputPath,
-    );
+    const collected = collectOutputStreams(output, jobContext, sourcePlan, jobFilters, `g${groupIndex}o${outputIndex}`, 'm3u8', outputPath);
 
     // mpegts-level options cannot reach HLS segments: ffmpeg >= 7 removed the
     // hls muxer's hls_ts_options pass-through. Collect them only to warn.
@@ -71,7 +69,10 @@ export function buildHlsGroup(groupBuildArgs: GroupBuildArgs): FfmpegCommand[] {
       if (hlsSettings.AudioRenditionSets) {
         const renditionSets = hlsSettings.AudioRenditionSets.split(',').map((renditionSet) => renditionSet.trim());
         if (renditionSets.length > 1) {
-          jobContext.warn(`${outputPath}.OutputSettings.HlsSettings.AudioRenditionSets`, 'ffmpeg var_stream_map supports one audio group per variant; using the first.');
+          jobContext.warn(
+            `${outputPath}.OutputSettings.HlsSettings.AudioRenditionSets`,
+            'ffmpeg var_stream_map supports one audio group per variant; using the first.',
+          );
         }
         renditionGroup = sanitizeName(renditionSets[0]);
         entry.push(`agroup:${renditionGroup}`);
@@ -109,18 +110,25 @@ export function buildHlsGroup(groupBuildArgs: GroupBuildArgs): FfmpegCommand[] {
       streams.push(...collected.streams.filter((stream) => stream.kind === 'audio'));
       audioIndex++;
       if (hlsSettings.AudioOnlyContainer === 'M2TS') {
-        jobContext.warn(`${outputPath}.OutputSettings.HlsSettings.AudioOnlyContainer`, 'ffmpeg hls muxer uses one segment container for all variants.', 'note');
+        jobContext.warn(
+          `${outputPath}.OutputSettings.HlsSettings.AudioOnlyContainer`,
+          'ffmpeg hls muxer uses one segment container for all variants.',
+          'note',
+        );
       }
-    } else if (
-      collected.streams.some((stream) => stream.kind === 'subtitle') ||
-      collected.sidecars.length > 0
-    ) {
+    } else if (collected.streams.some((stream) => stream.kind === 'subtitle') || collected.sidecars.length > 0) {
       // caption-only rendition -> separate sidecar command (webvtt).
       // Re-resolve on a fresh clone so caption inputs land on that command.
       const subtitleBuilder = baseBuilder.clone();
       sourcePlan.useBuilder(subtitleBuilder);
       const subtitleCollected = collectOutputStreams(
-        output, jobContext, sourcePlan, jobFilters, `g${groupIndex}o${outputIndex}s`, 'vtt', outputPath,
+        output,
+        jobContext,
+        sourcePlan,
+        jobFilters,
+        `g${groupIndex}o${outputIndex}s`,
+        'vtt',
+        outputPath,
       );
       sourcePlan.useBuilder(builder);
       const sidecar = subtitleCollected.sidecars[0];
@@ -128,7 +136,11 @@ export function buildHlsGroup(groupBuildArgs: GroupBuildArgs): FfmpegCommand[] {
       if (!subtitleStream) return;
       const extension = sidecar?.extension ?? 'vtt';
       const dest = resolveDestination(
-        jobContext, groupOptions.destination, sidecar?.nameModifier ?? output.NameModifier, extension, sourcePlan.fallbackBase,
+        jobContext,
+        groupOptions.destination,
+        sidecar?.nameModifier ?? output.NameModifier,
+        extension,
+        sourcePlan.fallbackBase,
       );
       commands.push(
         ...subtitleBuilder.assemble({
@@ -137,11 +149,18 @@ export function buildHlsGroup(groupBuildArgs: GroupBuildArgs): FfmpegCommand[] {
           groupIndex,
         }),
       );
-      jobContext.warn(`${outputPath}.CaptionDescriptions`, 'HLS caption rendition written as a standalone WebVTT file; ffmpeg does not add it to the master playlist.');
+      jobContext.warn(
+        `${outputPath}.CaptionDescriptions`,
+        'HLS caption rendition written as a standalone WebVTT file; ffmpeg does not add it to the master playlist.',
+      );
       return;
     }
     if (hlsSettings.SegmentModifier) {
-      jobContext.warn(`${outputPath}.OutputSettings.HlsSettings.SegmentModifier`, 'Per-output segment modifiers are folded into the shared segment filename pattern.', 'note');
+      jobContext.warn(
+        `${outputPath}.OutputSettings.HlsSettings.SegmentModifier`,
+        'Per-output segment modifiers are folded into the shared segment filename pattern.',
+        'note',
+      );
     }
   });
 
@@ -168,9 +187,7 @@ export function buildHlsGroup(groupBuildArgs: GroupBuildArgs): FfmpegCommand[] {
   // ffmpeg keeps only the LAST -hls_flags: merge all entries into one
   const flagEntries = muxArgs.filter(([key]) => key === 'hls_flags');
   if (flagEntries.length > 1) {
-    const mergedFlags = '+' + [...new Set(
-      flagEntries.flatMap(([, value]) => (value ?? '').split('+').filter(Boolean)),
-    )].join('+');
+    const mergedFlags = '+' + [...new Set(flagEntries.flatMap(([, value]) => (value ?? '').split('+').filter(Boolean)))].join('+');
     for (let index = muxArgs.length - 1; index >= 0; index--) {
       if (muxArgs[index][0] === 'hls_flags') muxArgs.splice(index, 1);
     }
@@ -180,12 +197,14 @@ export function buildHlsGroup(groupBuildArgs: GroupBuildArgs): FfmpegCommand[] {
 
   // NameModifiers with subpaths need their directories to exist before
   // ffmpeg runs (the hls muxer does not create them).
-  const variantDirectories = [...new Set(
-    variantMaps
-      .map((variantMap) => variantMap.match(/name:([^,]+)/)?.[1] ?? '')
-      .filter((name) => name.includes('/'))
-      .map((name) => `${dir}/${(base + name).slice(0, (base + name).lastIndexOf('/'))}`),
-  )];
+  const variantDirectories = [
+    ...new Set(
+      variantMaps
+        .map((variantMap) => variantMap.match(/name:([^,]+)/)?.[1] ?? '')
+        .filter((name) => name.includes('/'))
+        .map((name) => `${dir}/${(base + name).slice(0, (base + name).lastIndexOf('/'))}`),
+    ),
+  ];
 
   const outputFile: OutputFileBuild = {
     dest: `${dir}/${base}%v.m3u8`,

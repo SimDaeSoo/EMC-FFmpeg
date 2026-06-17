@@ -11,18 +11,18 @@ import type { JobContext } from '@build/context';
 import { handled, type CoverageDecl } from '@registry/helpers';
 import type { KeyValueArg } from '@types';
 
-export function buildFlac(
-  flacSettings: FlacSettings | undefined,
-  jobContext: JobContext,
-  path: string,
-): AudioCodecOut {
+export function buildFlac(flacSettings: FlacSettings | undefined, jobContext: JobContext, path: string): AudioCodecOut {
   const settings = flacSettings ?? {};
   const codecArgs: KeyValueArg[] = [['c:a', 'flac']];
   // Console defaults: 16-bit / 2 ch / 48 kHz.
   // LOW: MediaConvert FLAC BitDepth is 16 or 24. Warn on any other value so an
   // unexpected depth that we map to s16/s32 does not silently change quality.
   if (settings.BitDepth !== undefined && settings.BitDepth !== 16 && settings.BitDepth !== 24) {
-    jobContext.warn(`${path}.BitDepth`, `Unexpected FLAC BitDepth ${settings.BitDepth}; mapped to ${settings.BitDepth <= 16 ? 's16' : 's32'}.`, 'note');
+    jobContext.warn(
+      `${path}.BitDepth`,
+      `Unexpected FLAC BitDepth ${settings.BitDepth}; mapped to ${settings.BitDepth <= 16 ? 's16' : 's32'}.`,
+      'note',
+    );
   }
   codecArgs.push(['sample_fmt:a', (settings.BitDepth ?? 16) <= 16 ? 's16' : 's32']);
   codecArgs.push(channelsArg(settings.Channels ?? 2)!);

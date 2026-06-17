@@ -17,7 +17,11 @@ export function movArgs(movSettings: MovSettings, jobContext: JobContext, path: 
     // LOW: scope the tag to the FIRST video stream (:0) instead of all video
     // streams, so a multi-video MOV does not get xd5b forced onto every track.
     muxArgs.push(['tag:v:0', 'xd5b']);
-    jobContext.warn(`${path}.Mpeg2FourCCControl`, 'XDCAM fourcc (xd5b) applied via -tag:v:0 to the first video stream; only meaningful when that codec is MPEG-2.', 'note');
+    jobContext.warn(
+      `${path}.Mpeg2FourCCControl`,
+      'XDCAM fourcc (xd5b) applied via -tag:v:0 to the first video stream; only meaningful when that codec is MPEG-2.',
+      'note',
+    );
   }
   return muxArgs;
 }

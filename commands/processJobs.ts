@@ -165,7 +165,10 @@ async function runFfmpegCommand(command: FfmpegCommand, onProgress: (progress: F
     const child = spawn(binary, restArgs, { stdio: ['ignore', 'ignore', 'pipe'] });
     let stderrTail = '';
     let lineBuffer = '';
-    let totalSeconds: number | null = null;
+    // Prefer the converter's stitched output duration (sum of all inputs); only
+    // fall back to parsing ffmpeg's per-input Duration lines when it's absent.
+    let totalSeconds: number | null = command.expectedDurationSeconds ?? null;
+    const durationFromConverter = totalSeconds !== null;
     // ffmpeg overwrites its stats line with carriage returns, so split on both
     // CR and LF and parse each fragment.
     child.stderr.on('data', (chunk: Buffer) => {
@@ -191,13 +194,16 @@ async function runFfmpegCommand(command: FfmpegCommand, onProgress: (progress: F
             else if (warningCounts.size < 200) warningCounts.set(key, { level, message, count: 1 });
           }
         }
-        // Track the LONGEST input duration (a job may have short secondary
-        // inputs — overlays, logos — whose Duration is printed first; the main
-        // media is the longest and best approximates the output length).
-        const durationMatch = fragment.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
-        if (durationMatch) {
-          const parsed = timestampToSeconds(durationMatch[1], durationMatch[2], durationMatch[3]);
-          if (totalSeconds === null || parsed > totalSeconds) totalSeconds = parsed;
+        // Fallback when the converter didn't supply a duration: track the LONGEST
+        // input Duration (a single-input transcode's best estimate). For
+        // multi-input/concat jobs the converter's expectedDurationSeconds is used
+        // instead, since the output is the SUM of inputs, not the longest one.
+        if (!durationFromConverter) {
+          const durationMatch = fragment.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
+          if (durationMatch) {
+            const parsed = timestampToSeconds(durationMatch[1], durationMatch[2], durationMatch[3]);
+            if (totalSeconds === null || parsed > totalSeconds) totalSeconds = parsed;
+          }
         }
         const timeMatch = fragment.match(/time=\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
         if (timeMatch) {
@@ -253,14 +259,21 @@ function measurementClipTotalSeconds(args: string[]): number | null {
   return start !== null && end !== null ? Math.max(0, end - start) : null;
 }
 
-/** Render one labeled progress line for a (concurrent) loudness measurement. */
-function renderMeasurementProgress(inputIndex: number, progress: FfmpegProgress): void {
-  const percent =
-    progress.totalSeconds && progress.totalSeconds > 0
-      ? `${Math.min(100, (progress.currentSeconds / progress.totalSeconds) * 100).toFixed(0)}%`
-      : '--%';
-  const speed = progress.speed ? `${progress.speed}x` : '';
-  console.log(`    loudness input ${inputIndex}: ${percent} (${formatClock(progress.currentSeconds)} processed${speed ? `, ${speed}` : ''})`);
+/** Render ALL concurrent loudness measurements on a SINGLE line: how many are
+ *  done plus each currently-active input's percent. In a terminal this updates
+ *  in place (like the encode line) instead of appending a line per tick. */
+function renderLoudnessAggregate(percentByInput: Map<number, number>, doneCount: number, totalCount: number): void {
+  const active = [...percentByInput.entries()]
+    .sort((first, second) => first[0] - second[0])
+    .map(([inputIndex, percent]) => `#${inputIndex} ${percent.toFixed(0)}%`)
+    .join('  ');
+  const line = `    loudness pass 1: ${doneCount}/${totalCount} done${active ? `  |  ${active}` : ''}`;
+  if (progressIsLive) {
+    const width = process.stdout.columns && process.stdout.columns > 20 ? process.stdout.columns - 1 : 120;
+    process.stdout.write('\r' + line.slice(0, width).padEnd(width));
+  } else {
+    console.log(line);
+  }
 }
 
 /** Run a loudnorm measurement pass (pass 1), streaming progress to `onProgress`,
@@ -442,18 +455,30 @@ async function processSingleJob(jobId: string): Promise<JobOutcome> {
     // PASS 1: measure each input's loudness CONCURRENTLY (independent decodes).
     if (measurementCommands.length > 0) {
       console.log(`  ${jobId}: measuring loudness for ${measurementCommands.length} input(s) in parallel (loudnorm pass 1)...`);
+      // All concurrent measurements share ONE in-place progress line.
+      const percentByInput = new Map<number, number>();
+      let doneCount = 0;
+      let lastAggregateAt = 0;
+      const renderAggregate = (force: boolean) => {
+        const now = Date.now();
+        if (!force && now - lastAggregateAt < (progressIsLive ? 250 : 1500)) return;
+        lastAggregateAt = now;
+        renderLoudnessAggregate(percentByInput, doneCount, measurementCommands.length);
+      };
       const measurements = await mapWithConcurrency(measurementCommands, measurementConcurrency, async (command) => {
         const inputIndex = command.loudnessMeasurement!.inputIndex;
         const measuredFile = command.args[command.args.indexOf('-i') + 1] ?? null;
-        let lastRenderedAt = 0;
         const run = await runLoudnessMeasurement(command, (progress) => {
-          const now = Date.now();
-          if (now - lastRenderedAt < 1000) return; // concurrent: throttle each input's line
-          lastRenderedAt = now;
-          renderMeasurementProgress(inputIndex, progress);
+          percentByInput.set(inputIndex, progress.totalSeconds && progress.totalSeconds > 0 ? Math.min(100, (progress.currentSeconds / progress.totalSeconds) * 100) : 0);
+          renderAggregate(false);
         });
+        percentByInput.delete(inputIndex);
+        doneCount++;
+        renderAggregate(false); // respect throttle so non-TTY doesn't print a line per completion
         return { command, measuredFile, ...run };
       });
+      renderAggregate(true); // final "N/N done" state
+      if (progressIsLive) process.stdout.write('\n'); // finish the in-place line
       // Persist + record in command order so the JSON files and metadata are
       // deterministic regardless of which measurement finished first.
       for (const measurement of measurements) {

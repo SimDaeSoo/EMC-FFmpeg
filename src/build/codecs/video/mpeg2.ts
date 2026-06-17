@@ -70,7 +70,11 @@ export function buildMpeg2(
   // CodecLevel: mpeg2video derives the level from resolution/bitrate; ffmpeg has
   // no robust per-name level option for this encoder, so it is informational.
   if (mpeg2Settings.CodecLevel && mpeg2Settings.CodecLevel !== 'AUTO') {
-    jobContext.warn(`${path}.CodecLevel`, 'mpeg2video infers the MPEG-2 level from resolution and bitrate; an explicit level name is not applied.', 'note');
+    jobContext.warn(
+      `${path}.CodecLevel`,
+      'mpeg2video infers the MPEG-2 level from resolution and bitrate; an explicit level name is not applied.',
+      'note',
+    );
   }
 
   // ---- rate control --------------------------------------------------------
@@ -80,7 +84,12 @@ export function buildMpeg2(
   const rateControlMode = mpeg2Settings.RateControlMode ?? 'CBR';
   if (rateControlMode === 'CBR') {
     const bitrate = String(mpeg2Settings.Bitrate ?? 15_000_000);
-    codecArgs.push(['b:v', bitrate], ['minrate:v', bitrate], ['maxrate:v', bitrate], ['bufsize:v', String(mpeg2Settings.HrdBufferSize ?? Number(bitrate))]);
+    codecArgs.push(
+      ['b:v', bitrate],
+      ['minrate:v', bitrate],
+      ['maxrate:v', bitrate],
+      ['bufsize:v', String(mpeg2Settings.HrdBufferSize ?? Number(bitrate))],
+    );
   } else {
     // VBR. mpeg2video rejects a buffer size without a matching max rate
     // ("Either both buffer size and max rate or neither must be specified"),
@@ -95,7 +104,12 @@ export function buildMpeg2(
     }
   }
   if (mpeg2Settings.HrdBufferInitialFillPercentage !== undefined) {
-    codecArgs.push(['rc_init_occupancy:v', String(Math.round(((mpeg2Settings.HrdBufferSize ?? mpeg2Settings.Bitrate ?? 0) * mpeg2Settings.HrdBufferInitialFillPercentage) / 100))]);
+    codecArgs.push([
+      'rc_init_occupancy:v',
+      String(
+        Math.round(((mpeg2Settings.HrdBufferSize ?? mpeg2Settings.Bitrate ?? 0) * mpeg2Settings.HrdBufferInitialFillPercentage) / 100),
+      ),
+    ]);
   }
 
   // ---- GOP -----------------------------------------------------------------
@@ -119,7 +133,11 @@ export function buildMpeg2(
   // ---- adaptive quantization ----------------------------------------------
   if (mpeg2Settings.AdaptiveQuantization === 'OFF') {
     // default
-  } else if (mpeg2Settings.AdaptiveQuantization === 'LOW' || mpeg2Settings.AdaptiveQuantization === 'MEDIUM' || mpeg2Settings.AdaptiveQuantization === 'HIGH') {
+  } else if (
+    mpeg2Settings.AdaptiveQuantization === 'LOW' ||
+    mpeg2Settings.AdaptiveQuantization === 'MEDIUM' ||
+    mpeg2Settings.AdaptiveQuantization === 'HIGH'
+  ) {
     codecArgs.push(['mpv_flags:v', '+naq']);
   }
   if (mpeg2Settings.SpatialAdaptiveQuantization === 'ENABLED' && !codecArgs.some(([key]) => key === 'mpv_flags:v')) {
@@ -136,7 +154,11 @@ export function buildMpeg2(
   if (mpeg2Settings.Syntax === 'D_10') {
     videoFlags.add('ildct');
     codecArgs.push(['intra_vlc:v', '1'], ['non_linear_quant:v', '1']);
-    jobContext.warn(`${path}.Syntax`, 'D-10 (IMX) syntax approximated with 4:2:2 + intra-VLC + nonlinear quant; full SMPTE 356M conformance is not guaranteed.', 'partial');
+    jobContext.warn(
+      `${path}.Syntax`,
+      'D-10 (IMX) syntax approximated with 4:2:2 + intra-VLC + nonlinear quant; full SMPTE 356M conformance is not guaranteed.',
+      'partial',
+    );
   }
 
   // ---- softness ------------------------------------------------------------
@@ -187,6 +209,10 @@ export const coverage: CoverageDecl = {
   'Mpeg2Settings.SpatialAdaptiveQuantization': handled('mpv_flags +naq'),
   'Mpeg2Settings.Syntax': handled('D-10/IMX approximation (warns)'),
   'Mpeg2Settings.TemporalAdaptiveQuantization': handled('warned: no equivalent'),
-  'Mpeg2Settings.PerFrameMetrics': unsupported('per-frame quality metric reporting is a MediaConvert analysis feature, not an encode parameter'),
-  'Mpeg2Settings.HrdBufferFinalFillPercentage': unsupported('mpeg2video has no end-of-stream VBV fill target; only initial occupancy is exposed'),
+  'Mpeg2Settings.PerFrameMetrics': unsupported(
+    'per-frame quality metric reporting is a MediaConvert analysis feature, not an encode parameter',
+  ),
+  'Mpeg2Settings.HrdBufferFinalFillPercentage': unsupported(
+    'mpeg2video has no end-of-stream VBV fill target; only initial occupancy is exposed',
+  ),
 };

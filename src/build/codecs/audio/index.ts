@@ -44,11 +44,7 @@ function resolveCodec(audioCodecSettings: AudioCodecSettings | undefined): Audio
   return 'AAC';
 }
 
-export function buildAudioCodec(
-  audioCodecSettings: AudioCodecSettings | undefined,
-  jobContext: JobContext,
-  path: string,
-): AudioCodecOut {
+export function buildAudioCodec(audioCodecSettings: AudioCodecSettings | undefined, jobContext: JobContext, path: string): AudioCodecOut {
   const codec = resolveCodec(audioCodecSettings);
   switch (codec) {
     case 'AAC':

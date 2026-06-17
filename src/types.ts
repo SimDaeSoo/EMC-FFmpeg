@@ -27,6 +27,13 @@ export interface FfmpegCommand {
    * Produces no output file (writes to the null muxer).
    */
   loudnessMeasurement?: { inputIndex: number; jsonPath: string };
+  /**
+   * Expected output duration in seconds (the stitched timeline = sum of input
+   * durations). A progress hint only: lets the runner show an accurate percent
+   * for multi-input/concat jobs, where ffmpeg's per-input `Duration:` lines
+   * would otherwise undercount the total. Absent when the duration is unknown.
+   */
+  expectedDurationSeconds?: number;
 }
 
 export type WarningCode = 'unsupported' | 'partial' | 'note';

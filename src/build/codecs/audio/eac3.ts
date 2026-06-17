@@ -39,11 +39,7 @@ function defaultEac3Bitrate(channels: number | null): number {
   return 192000; // stereo / unknown
 }
 
-export function buildEac3(
-  eac3Settings: Eac3Settings | undefined,
-  jobContext: JobContext,
-  path: string,
-): AudioCodecOut {
+export function buildEac3(eac3Settings: Eac3Settings | undefined, jobContext: JobContext, path: string): AudioCodecOut {
   const settings = eac3Settings ?? {};
   const codecArgs: KeyValueArg[] = [['c:a', 'eac3']];
 
@@ -89,8 +85,10 @@ export function buildEac3(
     const loroSurround = mixLevelToLinear(settings.LoRoSurroundMixLevel ?? mixDefault);
     if (loroSurround !== null) codecArgs.push(['loro_surmixlev:a', loroSurround]);
   } else if (
-    settings.LtRtCenterMixLevel !== undefined || settings.LtRtSurroundMixLevel !== undefined ||
-    settings.LoRoCenterMixLevel !== undefined || settings.LoRoSurroundMixLevel !== undefined
+    settings.LtRtCenterMixLevel !== undefined ||
+    settings.LtRtSurroundMixLevel !== undefined ||
+    settings.LoRoCenterMixLevel !== undefined ||
+    settings.LoRoSurroundMixLevel !== undefined
   ) {
     jobContext.warn(
       `${path}`,

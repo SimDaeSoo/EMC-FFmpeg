@@ -4,32 +4,19 @@
  * the overlay filter; crop/scale run on the overlay source (overlayPre), while
  * x/y/enable (and any animated transition) are encoded in the overlay args.
  */
-import type {
-  VideoOverlay,
-  VideoOverlayCrop,
-  VideoOverlayPosition
-} from '@aws-sdk/client-mediaconvert';
+import type { VideoOverlay, VideoOverlayCrop, VideoOverlayPosition } from '@aws-sdk/client-mediaconvert';
 import { JobContext, timecodeToSeconds } from '@build/context';
 import { handled, unsupported, type CoverageDecl } from '@registry/helpers';
 import type { FilterStep, KeyValueArg } from '@types';
 
-export function applyVideoOverlays(
-  filters: FilterStep[],
-  overlays: VideoOverlay[],
-  jobContext: JobContext,
-  path: string,
-): void {
+export function applyVideoOverlays(filters: FilterStep[], overlays: VideoOverlay[], jobContext: JobContext, path: string): void {
   overlays.forEach((overlay, i) => {
     const step = overlayStep(overlay, jobContext, `${path}[${i}]`);
     if (step) filters.push(step);
   });
 }
 
-function overlayStep(
-  overlay: VideoOverlay,
-  jobContext: JobContext,
-  path: string,
-): FilterStep | null {
+function overlayStep(overlay: VideoOverlay, jobContext: JobContext, path: string): FilterStep | null {
   const input = overlay.Input;
   if (!input?.FileInput) {
     jobContext.warn(path, 'Video overlay has no Input.FileInput; skipped.', 'note');
@@ -50,11 +37,18 @@ function overlayStep(
   let clipStart = 0;
   if (clip) {
     if ((input.InputClippings?.length ?? 0) > 1) {
-      jobContext.warn(`${path}.Input.InputClippings`, 'Multiple overlay input clippings are not supported by a single overlay input; only the first clip is used.', 'partial');
+      jobContext.warn(
+        `${path}.Input.InputClippings`,
+        'Multiple overlay input clippings are not supported by a single overlay input; only the first clip is used.',
+        'partial',
+      );
     }
     if (clip.StartTimecode) {
       const clipStartSeconds = timecodeToSeconds(clip.StartTimecode, fps);
-      if (clipStartSeconds !== null) { clipStart = clipStartSeconds; inputArgs.push(['ss', clipStartSeconds.toFixed(3)]); }
+      if (clipStartSeconds !== null) {
+        clipStart = clipStartSeconds;
+        inputArgs.push(['ss', clipStartSeconds.toFixed(3)]);
+      }
     }
   }
   if (clip?.EndTimecode) {
@@ -62,14 +56,26 @@ function overlayStep(
     if (clipEndSeconds !== null) preFilters.push(`trim=end=${(clipEndSeconds - clipStart).toFixed(3)}`, 'setpts=PTS-STARTPTS');
   }
   if (input.TimecodeSource && input.TimecodeSource !== 'EMBEDDED') {
-    jobContext.warn(`${path}.Input.TimecodeSource`, 'Overlay clip timecodes are interpreted as zero-based offsets into the overlay file; an alternate overlay timecode source is approximated.', 'note');
+    jobContext.warn(
+      `${path}.Input.TimecodeSource`,
+      'Overlay clip timecodes are interpreted as zero-based offsets into the overlay file; an alternate overlay timecode source is approximated.',
+      'note',
+    );
   }
   if (input.AudioSelectors && Object.keys(input.AudioSelectors).length > 0) {
-    jobContext.warn(`${path}.Input.AudioSelectors`, 'Audio from the video overlay is not mixed into the output; only the video is composited.', 'partial');
+    jobContext.warn(
+      `${path}.Input.AudioSelectors`,
+      'Audio from the video overlay is not mixed into the output; only the video is composited.',
+      'partial',
+    );
   }
 
   if (isRepeat) {
-    jobContext.warn(`${path}.Playback`, 'REPEAT loops the overlay (-stream_loop -1) for the duration of the base video (overlay shortest=1).', 'note');
+    jobContext.warn(
+      `${path}.Playback`,
+      'REPEAT loops the overlay (-stream_loop -1) for the duration of the base video (overlay shortest=1).',
+      'note',
+    );
   }
 
   // ---- crop on the overlay source
@@ -93,7 +99,11 @@ function overlayStep(
   const transitions = overlay.Transitions ?? [];
   if (transitions.length > 0) {
     if (transitions.length > 1) {
-      jobContext.warn(`${path}.Transitions`, 'Multiple overlay transitions are not supported; only the first transition is animated.', 'partial');
+      jobContext.warn(
+        `${path}.Transitions`,
+        'Multiple overlay transitions are not supported; only the first transition is animated.',
+        'partial',
+      );
     }
     const transition = transitions[0];
     const transitionStart = transition.StartTimecode ? timecodeToSeconds(transition.StartTimecode, fps) : null;
@@ -105,7 +115,11 @@ function overlayStep(
       xPositionExpr = linearInterpolate(startX, endX, transitionStart, transitionEnd);
       yPositionExpr = linearInterpolate(startY, endY, transitionStart, transitionEnd);
     } else {
-      jobContext.warn(`${path}.Transitions`, 'Overlay transition is missing start/end timecodes or an end position; static position used.', 'partial');
+      jobContext.warn(
+        `${path}.Transitions`,
+        'Overlay transition is missing start/end timecodes or an end position; static position used.',
+        'partial',
+      );
     }
   }
 
@@ -182,7 +196,9 @@ export const coverage: CoverageDecl = {
   'VideoOverlayInput.InputClippings': handled('input -ss + trim end (first clip)'),
   'VideoOverlayInput.TimecodeSource': handled('overlay clip timecodes treated as offsets (warned)'),
   'VideoOverlayInput.TimecodeStart': handled('overlay clip timecode anchor'),
-  'VideoOverlayInput.AudioSelectors': unsupported('audio from a video overlay is not mixable through the overlay filter; only video is composited'),
+  'VideoOverlayInput.AudioSelectors': unsupported(
+    'audio from a video overlay is not mixable through the overlay filter; only video is composited',
+  ),
 
   'VideoOverlayInputClipping.StartTimecode': handled('input -ss'),
   'VideoOverlayInputClipping.EndTimecode': handled('trim=end on the overlay source'),

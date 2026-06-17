@@ -25,10 +25,11 @@ import type { KeyValueArg } from '@types';
  * so pin the baseline to 0 with muxdelay and set the absolute target.
  */
 export function ptsOffsetArgs(mode: string | undefined, value: number | undefined): KeyValueArg[] {
-  const target = mode === 'SECONDS' ? (value ?? 2)
-    : mode === 'MILLISECONDS' ? (value ?? 2000) / 1000
-      : 2; // AUTO (docs + console default)
-  return [['muxdelay', '0'], ['output_ts_offset', String(target)]];
+  const target = mode === 'SECONDS' ? (value ?? 2) : mode === 'MILLISECONDS' ? (value ?? 2000) / 1000 : 2; // AUTO (docs + console default)
+  return [
+    ['muxdelay', '0'],
+    ['output_ts_offset', String(target)],
+  ];
 }
 
 export function m2tsArgs(m2tsSettings: M2tsSettings, jobContext: JobContext, path: string): KeyValueArg[] {
@@ -50,7 +51,11 @@ export function m2tsArgs(m2tsSettings: M2tsSettings, jobContext: JobContext, pat
       );
     }
   } else if (m2tsSettings.RateMode === 'VBR') {
-    jobContext.warn(`${path}.RateMode`, 'VBR: muxrate acts as a ceiling; the ffmpeg mpegts muxer treats muxrate as a target fill rate.', 'note');
+    jobContext.warn(
+      `${path}.RateMode`,
+      'VBR: muxrate acts as a ceiling; the ffmpeg mpegts muxer treats muxrate as a target fill rate.',
+      'note',
+    );
   }
 
   // ---- PIDs / table identifiers -----------------------------------------
@@ -60,7 +65,11 @@ export function m2tsArgs(m2tsSettings: M2tsSettings, jobContext: JobContext, pat
   muxArgs.push(['mpegts_pmt_start_pid', String(m2tsSettings.PmtPid ?? 480)]);
   muxArgs.push(['mpegts_start_pid', String(m2tsSettings.VideoPid ?? 481)]);
   if (m2tsSettings.VideoPid !== undefined) {
-    jobContext.warn(`${path}.VideoPid`, 'Mapped to mpegts_start_pid (first elementary PID); the ffmpeg mpegts muxer assigns the remaining PIDs sequentially and cannot pin individual stream PIDs.', 'partial');
+    jobContext.warn(
+      `${path}.VideoPid`,
+      'Mapped to mpegts_start_pid (first elementary PID); the ffmpeg mpegts muxer assigns the remaining PIDs sequentially and cannot pin individual stream PIDs.',
+      'partial',
+    );
   }
 
   // ---- table retransmission intervals -----------------------------------
@@ -73,7 +82,11 @@ export function m2tsArgs(m2tsSettings: M2tsSettings, jobContext: JobContext, pat
     if (m2tsSettings.PatInterval === undefined || m2tsSettings.PatInterval === 0) {
       muxArgs.push(['pat_period', (m2tsSettings.PmtInterval / 1000).toString()]);
     }
-    jobContext.warn(`${path}.PmtInterval`, 'The ffmpeg mpegts muxer uses a single pat_period for both PAT and PMT retransmission; PAT and PMT cannot use different intervals.', 'partial');
+    jobContext.warn(
+      `${path}.PmtInterval`,
+      'The ffmpeg mpegts muxer uses a single pat_period for both PAT and PMT retransmission; PAT and PMT cannot use different intervals.',
+      'partial',
+    );
   }
 
   // ---- PCR ---------------------------------------------------------------
@@ -119,7 +132,11 @@ function dvbNitArgs(dvbNitSettings: NonNullable<M2tsSettings['DvbNitSettings']>,
   const muxArgs: KeyValueArg[] = [];
   if (dvbNitSettings.NetworkId !== undefined) muxArgs.push(['mpegts_original_network_id', String(dvbNitSettings.NetworkId)]);
   if (dvbNitSettings.NetworkName) {
-    jobContext.warn(`${path}.NetworkName`, 'The ffmpeg mpegts muxer sets the original_network_id but does not write a configurable NIT network name.', 'partial');
+    jobContext.warn(
+      `${path}.NetworkName`,
+      'The ffmpeg mpegts muxer sets the original_network_id but does not write a configurable NIT network name.',
+      'partial',
+    );
   }
   return muxArgs;
 }
@@ -145,7 +162,9 @@ export const m2tsCoverage: CoverageDecl = {
 
   // PIDs the mpegts muxer cannot pin individually
   'M2tsSettings.AudioPids': unsupported('the ffmpeg mpegts muxer assigns audio elementary PIDs sequentially and cannot pin arbitrary PIDs'),
-  'M2tsSettings.PcrPid': unsupported('the ffmpeg mpegts muxer derives the PCR PID from the first stream and cannot set an arbitrary PCR PID'),
+  'M2tsSettings.PcrPid': unsupported(
+    'the ffmpeg mpegts muxer derives the PCR PID from the first stream and cannot set an arbitrary PCR PID',
+  ),
   'M2tsSettings.Scte35Pid': unsupported('the ffmpeg mpegts muxer cannot assign an arbitrary SCTE-35 PID'),
   'M2tsSettings.DvbSubPids': unsupported('the ffmpeg mpegts muxer cannot assign arbitrary DVB subtitle PIDs'),
   'M2tsSettings.DvbTeletextPid': unsupported('the ffmpeg mpegts muxer cannot assign an arbitrary DVB teletext PID'),
@@ -157,23 +176,43 @@ export const m2tsCoverage: CoverageDecl = {
   'M2tsSettings.EbpPlacement': unsupported('Encoder Boundary Point (EBP) markers are not supported by the ffmpeg mpegts muxer'),
   'M2tsSettings.MinEbpInterval': unsupported('Encoder Boundary Point (EBP) markers are not supported by the ffmpeg mpegts muxer'),
   'M2tsSettings.ForceTsVideoEbpOrder': unsupported('Encoder Boundary Point (EBP) markers are not supported by the ffmpeg mpegts muxer'),
-  'M2tsSettings.SegmentationMarkers': unsupported('segmentation markers (RAI/EBP/PSI) are produced by a segmenting muxer, not the ffmpeg mpegts muxer'),
-  'M2tsSettings.SegmentationStyle': unsupported('segment cadence styles are a segmenting-muxer concern, not available in the ffmpeg mpegts muxer'),
-  'M2tsSettings.SegmentationTime': unsupported('segment duration belongs to the HLS/DASH segmenter; the bare mpegts muxer does not segment'),
+  'M2tsSettings.SegmentationMarkers': unsupported(
+    'segmentation markers (RAI/EBP/PSI) are produced by a segmenting muxer, not the ffmpeg mpegts muxer',
+  ),
+  'M2tsSettings.SegmentationStyle': unsupported(
+    'segment cadence styles are a segmenting-muxer concern, not available in the ffmpeg mpegts muxer',
+  ),
+  'M2tsSettings.SegmentationTime': unsupported(
+    'segment duration belongs to the HLS/DASH segmenter; the bare mpegts muxer does not segment',
+  ),
   'M2tsSettings.FragmentTime': unsupported('EBP fragment duration is not supported by the ffmpeg mpegts muxer'),
 
   // misc TS behaviours with no ffmpeg toggle
   'M2tsSettings.BufferModel': unsupported('the ffmpeg mpegts muxer does not expose a selectable interleaving buffer model'),
-  'M2tsSettings.NullPacketBitrate': unsupported('null-packet stuffing is performed automatically when muxrate is set; the rate of extra null packets is not separately configurable'),
+  'M2tsSettings.NullPacketBitrate': unsupported(
+    'null-packet stuffing is performed automatically when muxrate is set; the rate of extra null packets is not separately configurable',
+  ),
   'M2tsSettings.EsRateInPes': unsupported('the ffmpeg mpegts muxer does not write the ES_rate field in the PES header'),
-  'M2tsSettings.AudioFramesPerPes': unsupported('the ffmpeg mpegts muxer controls PES payload by size (pes_payload_size), not by a fixed audio-frame count'),
-  'M2tsSettings.PreventBufferUnderflow': unsupported('automatic decoder-buffer-underflow prevention is a MediaConvert encoder feature, not an ffmpeg muxer option'),
-  'M2tsSettings.DataPTSControl': unsupported('the ffmpeg mpegts muxer cannot drop data/caption packets by PTS relative to the first video packet'),
-  'M2tsSettings.AudioDuration': unsupported('matching audio duration to video requires probing/padding done by the MediaConvert encoder, not the ffmpeg mpegts muxer'),
+  'M2tsSettings.AudioFramesPerPes': unsupported(
+    'the ffmpeg mpegts muxer controls PES payload by size (pes_payload_size), not by a fixed audio-frame count',
+  ),
+  'M2tsSettings.PreventBufferUnderflow': unsupported(
+    'automatic decoder-buffer-underflow prevention is a MediaConvert encoder feature, not an ffmpeg muxer option',
+  ),
+  'M2tsSettings.DataPTSControl': unsupported(
+    'the ffmpeg mpegts muxer cannot drop data/caption packets by PTS relative to the first video packet',
+  ),
+  'M2tsSettings.AudioDuration': unsupported(
+    'matching audio duration to video requires probing/padding done by the MediaConvert encoder, not the ffmpeg mpegts muxer',
+  ),
   'M2tsSettings.AudioPtsOffsetDelta': unsupported('a per-track audio PTS delta is not settable on the ffmpeg mpegts muxer'),
   'M2tsSettings.NielsenId3': unsupported('Nielsen inaudible-tone watermark detection and ID3 insertion is not available in ffmpeg'),
-  'M2tsSettings.KlvMetadata': unsupported('KLV metadata passthrough requires mapping an input data stream (-map 0:d -c:d copy), which is outside container option scope'),
-  'M2tsSettings.Scte35Source': unsupported('SCTE-35 passthrough requires mapping the SCTE-35 data stream, which the ffmpeg mpegts muxer cannot do via container options'),
+  'M2tsSettings.KlvMetadata': unsupported(
+    'KLV metadata passthrough requires mapping an input data stream (-map 0:d -c:d copy), which is outside container option scope',
+  ),
+  'M2tsSettings.Scte35Source': unsupported(
+    'SCTE-35 passthrough requires mapping the SCTE-35 data stream, which the ffmpeg mpegts muxer cannot do via container options',
+  ),
   'M2tsSettings.Scte35Esam': unsupported('SCTE-35 insertion from an ESAM XML document is not supported by ffmpeg'),
 
   // DVB SDT
@@ -185,7 +224,9 @@ export const m2tsCoverage: CoverageDecl = {
   // DVB NIT
   'DvbNitSettings.NetworkId': handled('mpegts_original_network_id'),
   'DvbNitSettings.NetworkName': unsupported('the ffmpeg mpegts muxer does not write a configurable NIT network name'),
-  'DvbNitSettings.NitInterval': unsupported('the ffmpeg mpegts muxer does not write a configurable DVB NIT, so its interval is not settable'),
+  'DvbNitSettings.NitInterval': unsupported(
+    'the ffmpeg mpegts muxer does not write a configurable DVB NIT, so its interval is not settable',
+  ),
 
   // DVB TDT
   'DvbTdtSettings.TdtInterval': unsupported('the ffmpeg mpegts muxer does not write a configurable DVB TDT'),

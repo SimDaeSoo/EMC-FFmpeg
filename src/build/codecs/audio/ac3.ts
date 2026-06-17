@@ -2,13 +2,7 @@
  * AC3 -> native ffmpeg "ac3" encoder (ATSC A/52).
  */
 import type { Ac3Settings } from '@aws-sdk/client-mediaconvert';
-import {
-  bitrateArg,
-  codingModeChannels,
-  sampleRateArg,
-  warnDrcProfile,
-  type AudioCodecOut,
-} from '@build/codecs/audio/common';
+import { bitrateArg, codingModeChannels, sampleRateArg, warnDrcProfile, type AudioCodecOut } from '@build/codecs/audio/common';
 import type { JobContext } from '@build/context';
 import { handled, unsupported, type CoverageDecl } from '@registry/helpers';
 import type { KeyValueArg } from '@types';
@@ -33,11 +27,7 @@ function defaultAc3Bitrate(codingMode: string | undefined): number {
   }
 }
 
-export function buildAc3(
-  ac3Settings: Ac3Settings | undefined,
-  jobContext: JobContext,
-  path: string,
-): AudioCodecOut {
+export function buildAc3(ac3Settings: Ac3Settings | undefined, jobContext: JobContext, path: string): AudioCodecOut {
   const settings = ac3Settings ?? {};
   const codecArgs: KeyValueArg[] = [['c:a', 'ac3']];
 
@@ -94,7 +84,5 @@ export const coverage: CoverageDecl = {
   'Ac3Settings.DynamicRangeCompressionProfile': handled('no encoder option; warns (metadata-only)'),
   'Ac3Settings.LfeFilter': handled('LFE lowpass is internal to the encoder; warns'),
   'Ac3Settings.MetadataControl': handled('FOLLOW_INPUT is a no-op after PCM re-encode'),
-  'Ac3Settings.BitstreamMode': unsupported(
-    'AC-3 bitstream mode (bsmod) is not exposed by the ffmpeg ac3 encoder',
-  ),
+  'Ac3Settings.BitstreamMode': unsupported('AC-3 bitstream mode (bsmod) is not exposed by the ffmpeg ac3 encoder'),
 };

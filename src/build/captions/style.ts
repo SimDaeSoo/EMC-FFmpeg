@@ -38,7 +38,10 @@ const NAMED_BGR: Record<string, string> = {
 /** "#RRGGBB" / "RRGGBB" / "0xRRGGBB" -> ASS BGR hex, or null. */
 function hexToBgr(hex: string | undefined): string | null {
   if (!hex) return null;
-  const match = hex.replace(/^0x/i, '').replace(/^#/, '').match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i);
+  const match = hex
+    .replace(/^0x/i, '')
+    .replace(/^#/, '')
+    .match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i);
   if (!match) return null;
   const [, red, green, blue] = match;
   return `${blue}${green}${red}`.toUpperCase();
@@ -63,10 +66,7 @@ function clamp(value: number, lowerBound: number, upperBound: number): number {
 }
 
 /** Resolve a named/HEX MediaConvert colour to an ASS BGR hex (no &H wrapper). */
-function resolveBgr(
-  named: string | undefined,
-  hexFontColor: string | undefined,
-): string | null {
+function resolveBgr(named: string | undefined, hexFontColor: string | undefined): string | null {
   if (!named) return null;
   if (named === 'HEX') return hexToBgr(hexFontColor);
   if (named === 'AUTO' || named === 'NONE') return null;
@@ -80,11 +80,7 @@ function resolveBgr(
  *
  * Unmappable fields are reported with precise reasons through ctx.warn.
  */
-export function burninForceStyle(
-  burninSettings: BurninDestinationSettings,
-  jobContext: JobContext,
-  path: string,
-): string | null {
+export function burninForceStyle(burninSettings: BurninDestinationSettings, jobContext: JobContext, path: string): string | null {
   const parts: string[] = [];
 
   if (burninSettings.FontSize !== undefined && burninSettings.FontSize > 0) parts.push(`Fontsize=${burninSettings.FontSize}`);
@@ -121,7 +117,11 @@ export function burninForceStyle(
     const depth = Math.max(Math.abs(burninSettings.ShadowXOffset ?? 0), Math.abs(burninSettings.ShadowYOffset ?? 0)) || 2;
     parts.push(`Shadow=${depth}`);
     if (!bgBgr) parts.push(`BackColour=${assColor(shadowBgr, burninSettings.ShadowOpacity)}`);
-    jobContext.warn(`${path}.ShadowColor`, 'libass renders the drop shadow using BackColour; an independent shadow colour distinct from the background is not supported.', 'partial');
+    jobContext.warn(
+      `${path}.ShadowColor`,
+      'libass renders the drop shadow using BackColour; an independent shadow colour distinct from the background is not supported.',
+      'partial',
+    );
   } else if (burninSettings.ShadowXOffset !== undefined || burninSettings.ShadowYOffset !== undefined) {
     const depth = Math.max(Math.abs(burninSettings.ShadowXOffset ?? 0), Math.abs(burninSettings.ShadowYOffset ?? 0));
     if (depth > 0) parts.push(`Shadow=${depth}`);
@@ -139,28 +139,56 @@ export function burninForceStyle(
 
   // ---- fields with no ASS force_style equivalent
   if (burninSettings.FontFileBold || burninSettings.FontFileBoldItalic || burninSettings.FontFileItalic) {
-    jobContext.warn(`${path}.FontFileBold`, 'Per-style (bold/italic) font files are not selectable through libass force_style; only a single regular font file is applied.', 'partial');
+    jobContext.warn(
+      `${path}.FontFileBold`,
+      'Per-style (bold/italic) font files are not selectable through libass force_style; only a single regular font file is applied.',
+      'partial',
+    );
   }
   if (burninSettings.FallbackFont) {
-    jobContext.warn(`${path}.FallbackFont`, 'Font fallback family (best-match/monospaced/proportional) is chosen by libass automatically and cannot be forced.', 'note');
+    jobContext.warn(
+      `${path}.FallbackFont`,
+      'Font fallback family (best-match/monospaced/proportional) is chosen by libass automatically and cannot be forced.',
+      'note',
+    );
   }
   if (burninSettings.FontResolution !== undefined) {
-    jobContext.warn(`${path}.FontResolution`, 'libass derives DPI from the video resolution; an explicit font DPI is not configurable.', 'note');
+    jobContext.warn(
+      `${path}.FontResolution`,
+      'libass derives DPI from the video resolution; an explicit font DPI is not configurable.',
+      'note',
+    );
   }
   if (burninSettings.FontScript && burninSettings.FontScript !== 'AUTOMATIC') {
-    jobContext.warn(`${path}.FontScript`, 'Font script (Simplified/Traditional Chinese) hinting is not available in libass force_style.', 'note');
+    jobContext.warn(
+      `${path}.FontScript`,
+      'Font script (Simplified/Traditional Chinese) hinting is not available in libass force_style.',
+      'note',
+    );
   }
   if (burninSettings.ApplyFontColor && burninSettings.ApplyFontColor !== 'ALL_TEXT') {
-    jobContext.warn(`${path}.ApplyFontColor`, 'WHITE_TEXT_ONLY (recolor only white source text) is not expressible in libass; the font colour is applied to all text.', 'partial');
+    jobContext.warn(
+      `${path}.ApplyFontColor`,
+      'WHITE_TEXT_ONLY (recolor only white source text) is not expressible in libass; the font colour is applied to all text.',
+      'partial',
+    );
   }
   if (burninSettings.TeletextSpacing && burninSettings.TeletextSpacing !== 'AUTO') {
     jobContext.warn(`${path}.TeletextSpacing`, 'Fixed-grid vs proportional teletext spacing is not configurable in libass.', 'note');
   }
   if (burninSettings.StylePassthrough === 'ENABLED') {
-    jobContext.warn(`${path}.StylePassthrough`, 'libass always honours embedded ASS styling; explicit force_style values you set here override the input style.', 'note');
+    jobContext.warn(
+      `${path}.StylePassthrough`,
+      'libass always honours embedded ASS styling; explicit force_style values you set here override the input style.',
+      'note',
+    );
   }
   if (burninSettings.RemoveRubyReserveAttributes && burninSettings.RemoveRubyReserveAttributes !== 'DISABLED') {
-    jobContext.warn(`${path}.RemoveRubyReserveAttributes`, 'Ruby reserve attribute removal (IMSC) is not applicable to libass burn-in.', 'note');
+    jobContext.warn(
+      `${path}.RemoveRubyReserveAttributes`,
+      'Ruby reserve attribute removal (IMSC) is not applicable to libass burn-in.',
+      'note',
+    );
   }
 
   if (parts.length === 0) return null;
@@ -172,11 +200,7 @@ export function burninForceStyle(
 }
 
 /** ASS numpad alignment: 1=BL 2=BC 3=BR ... default bottom. */
-function burninAlignment(
-  alignment: string | undefined,
-  xPosition: number | undefined,
-  yPosition: number | undefined,
-): number | null {
+function burninAlignment(alignment: string | undefined, xPosition: number | undefined, yPosition: number | undefined): number | null {
   // vertical band: top if y small? MediaConvert positions toward bottom by
   // default; only horizontal alignment is given by Alignment.
   const horizontal = alignment === 'LEFT' ? 1 : alignment === 'CENTERED' ? 2 : alignment === undefined ? null : 2;

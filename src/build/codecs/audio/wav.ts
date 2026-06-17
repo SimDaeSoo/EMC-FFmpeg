@@ -19,11 +19,7 @@ function pcmCodec(bitDepth: number | undefined): string {
   }
 }
 
-export function buildWav(
-  wavSettings: WavSettings | undefined,
-  jobContext: JobContext,
-  path: string,
-): AudioCodecOut {
+export function buildWav(wavSettings: WavSettings | undefined, jobContext: JobContext, path: string): AudioCodecOut {
   const settings = wavSettings ?? {};
   // Console defaults: 16-bit / 2 ch / 44.1 kHz (sic -- not 48 kHz).
   // LOW: MediaConvert WAV BitDepth is 16/24/32. Warn on any other value rather
@@ -49,7 +45,5 @@ export const coverage: CoverageDecl = {
   'WavSettings.BitDepth': handled('pcm_s16le/s24le/s32le'),
   'WavSettings.Channels': handled('-ac:a (default 2)'),
   'WavSettings.SampleRate': handled('-ar:a (default 44100)'),
-  'WavSettings.Format': unsupported(
-    'WAV RF64/Extensible selection is a muxer option (-rf64), not a per-stream setting',
-  ),
+  'WavSettings.Format': unsupported('WAV RF64/Extensible selection is a muxer option (-rf64), not a per-stream setting'),
 };

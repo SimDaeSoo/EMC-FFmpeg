@@ -87,8 +87,12 @@ function applyColorCorrector(
     // useful range is roughly +-0.3 (a full +1.0 washes the image to white).
     // MediaConvert's 1..100 (50 neutral) is far gentler, so scale the mapped
     // offset down by 0.3: ((B-50)/50)*0.3. This is an approximation.
-    eqFilters.push(`brightness=${((((colorCorrector.Brightness - 50) / 50) * 0.3)).toFixed(4)}`);
-    jobContext.warn(`${path}.Brightness`, 'Brightness mapped to eq brightness with a 0.3 scale factor; the exact MediaConvert curve is not published, so this is an approximation.', 'partial');
+    eqFilters.push(`brightness=${(((colorCorrector.Brightness - 50) / 50) * 0.3).toFixed(4)}`);
+    jobContext.warn(
+      `${path}.Brightness`,
+      'Brightness mapped to eq brightness with a 0.3 scale factor; the exact MediaConvert curve is not published, so this is an approximation.',
+      'partial',
+    );
   }
   if (colorCorrector.Contrast !== undefined && colorCorrector.Contrast !== 50) {
     // map 1..100 -> ~0..2 (eq contrast multiplier; 50 -> 1.0)
@@ -115,7 +119,11 @@ function applyColorCorrector(
     const masterDisplayParams = masterDisplayParam(colorCorrector.Hdr10Metadata);
     if (masterDisplayParams) {
       codecExtraArgs.push(['x265-params:v', masterDisplayParams]);
-      jobContext.warn(`${path}.Hdr10Metadata`, 'HDR10 mastering metadata is written via -x265-params (master-display/max-cll); this applies to HEVC/x265 outputs only and, if the codec also sets -x265-params, the two must be merged manually.', 'note');
+      jobContext.warn(
+        `${path}.Hdr10Metadata`,
+        'HDR10 mastering metadata is written via -x265-params (master-display/max-cll); this applies to HEVC/x265 outputs only and, if the codec also sets -x265-params, the two must be merged manually.',
+        'note',
+      );
     }
   }
 
@@ -133,8 +141,15 @@ function applyColorCorrector(
       } else {
         filters.push('limiter=min=64:max=940');
       }
-      if (colorCorrector.ClipLimits && (colorCorrector.ClipLimits.MinimumRGBTolerance !== undefined || colorCorrector.ClipLimits.MaximumRGBTolerance !== undefined)) {
-        jobContext.warn(`${path}.ClipLimits`, 'RGB out-of-gamut tolerance correction is approximated by a luma/chroma limiter; ffmpeg has no separate RGB-domain clip for YUV video.', 'partial');
+      if (
+        colorCorrector.ClipLimits &&
+        (colorCorrector.ClipLimits.MinimumRGBTolerance !== undefined || colorCorrector.ClipLimits.MaximumRGBTolerance !== undefined)
+      ) {
+        jobContext.warn(
+          `${path}.ClipLimits`,
+          'RGB out-of-gamut tolerance correction is approximated by a luma/chroma limiter; ffmpeg has no separate RGB-domain clip for YUV video.',
+          'partial',
+        );
       }
       break;
     }
@@ -178,19 +193,14 @@ function applyColorSpaceConversion(
         jobContext.warn(path, `HDR source (${sourceTransfer}) converted to HDR10 without tone mapping (probe).`, 'note');
       } else {
         // SDR/unknown -> HDR10 (BT.2020 / PQ). Does not extend dynamic range.
-        filters.push(
-          'zscale=t=linear:npl=100',
-          'tonemap=clip',
-          'zscale=p=bt2020:t=smpte2084:m=bt2020nc:r=tv',
-          'format=yuv420p10le',
+        filters.push('zscale=t=linear:npl=100', 'tonemap=clip', 'zscale=p=bt2020:t=smpte2084:m=bt2020nc:r=tv', 'format=yuv420p10le');
+        jobContext.warn(
+          path,
+          'SDR-to-HDR10 conversion only re-tags colour to BT.2020/PQ; ffmpeg cannot synthesize additional dynamic range, so the result looks like the SDR source.',
+          'partial',
         );
-        jobContext.warn(path, 'SDR-to-HDR10 conversion only re-tags colour to BT.2020/PQ; ffmpeg cannot synthesize additional dynamic range, so the result looks like the SDR source.', 'partial');
       }
-      codecExtraArgs.push(
-        ['color_primaries:v', 'bt2020'],
-        ['color_trc:v', 'smpte2084'],
-        ['colorspace:v', 'bt2020nc'],
-      );
+      codecExtraArgs.push(['color_primaries:v', 'bt2020'], ['color_trc:v', 'smpte2084'], ['colorspace:v', 'bt2020nc']);
       break;
 
     case 'FORCE_HLG_2020':
@@ -198,19 +208,14 @@ function applyColorSpaceConversion(
         filters.push('zscale=p=bt2020:t=arib-std-b67:m=bt2020nc:r=tv', 'format=yuv420p10le');
         jobContext.warn(path, `HDR source (${sourceTransfer}) converted to HLG without tone mapping (probe).`, 'note');
       } else {
-        filters.push(
-          'zscale=t=linear:npl=100',
-          'tonemap=clip',
-          'zscale=p=bt2020:t=arib-std-b67:m=bt2020nc:r=tv',
-          'format=yuv420p10le',
+        filters.push('zscale=t=linear:npl=100', 'tonemap=clip', 'zscale=p=bt2020:t=arib-std-b67:m=bt2020nc:r=tv', 'format=yuv420p10le');
+        jobContext.warn(
+          path,
+          'SDR-to-HLG conversion only re-tags colour to BT.2020/HLG; dynamic range is not extended by ffmpeg.',
+          'partial',
         );
-        jobContext.warn(path, 'SDR-to-HLG conversion only re-tags colour to BT.2020/HLG; dynamic range is not extended by ffmpeg.', 'partial');
       }
-      codecExtraArgs.push(
-        ['color_primaries:v', 'bt2020'],
-        ['color_trc:v', 'arib-std-b67'],
-        ['colorspace:v', 'bt2020nc'],
-      );
+      codecExtraArgs.push(['color_primaries:v', 'bt2020'], ['color_trc:v', 'arib-std-b67'], ['colorspace:v', 'bt2020nc']);
       break;
 
     case 'FORCE_709':
@@ -226,13 +231,13 @@ function applyColorSpaceConversion(
           'zscale=p=bt709:t=bt709:m=bt709:r=tv',
           'format=yuv420p',
         );
-        jobContext.warn(path, 'Conversion to BT.709 uses zscale tone mapping; for HDR sources this is an approximation of a manual HDR-to-SDR regrade.', 'partial');
+        jobContext.warn(
+          path,
+          'Conversion to BT.709 uses zscale tone mapping; for HDR sources this is an approximation of a manual HDR-to-SDR regrade.',
+          'partial',
+        );
       }
-      codecExtraArgs.push(
-        ['color_primaries:v', 'bt709'],
-        ['color_trc:v', 'bt709'],
-        ['colorspace:v', 'bt709'],
-      );
+      codecExtraArgs.push(['color_primaries:v', 'bt709'], ['color_trc:v', 'bt709'], ['colorspace:v', 'bt709']);
       break;
 
     case 'FORCE_601':
@@ -248,11 +253,7 @@ function applyColorSpaceConversion(
         );
         jobContext.warn(path, 'Conversion to BT.601 uses zscale tone mapping; for HDR sources this is an approximation.', 'partial');
       }
-      codecExtraArgs.push(
-        ['color_primaries:v', 'smpte170m'],
-        ['color_trc:v', 'smpte170m'],
-        ['colorspace:v', 'smpte170m'],
-      );
+      codecExtraArgs.push(['color_primaries:v', 'smpte170m'], ['color_trc:v', 'smpte170m'], ['colorspace:v', 'smpte170m']);
       break;
 
     case 'FORCE_P3DCI':
@@ -262,7 +263,11 @@ function applyColorSpaceConversion(
       // other branches (zscale's default could emit full-range, shifting luma).
       if (isSdrKnown) {
         filters.push('zscale=p=smpte431:t=bt709:m=bt709:r=tv', 'format=yuv420p10le');
-        jobContext.warn(path, `SDR source (${sourceTransfer}): converted to DCI-P3 primaries without tone mapping (probe); SMPTE-428 gamma approximated as bt709.`, 'note');
+        jobContext.warn(
+          path,
+          `SDR source (${sourceTransfer}): converted to DCI-P3 primaries without tone mapping (probe); SMPTE-428 gamma approximated as bt709.`,
+          'note',
+        );
       } else {
         // HDR/unknown: tone map to SDR first, then remap to DCI-P3 primaries.
         filters.push(
@@ -271,7 +276,11 @@ function applyColorSpaceConversion(
           'zscale=p=smpte431:t=bt709:m=bt709:r=tv',
           'format=yuv420p10le',
         );
-        jobContext.warn(path, 'P3DCI conversion tone maps HDR to SDR and sets DCI-P3 primaries; SMPTE-428 transfer is approximated as bt709 (zscale has no SMPTE-428 transfer).', 'partial');
+        jobContext.warn(
+          path,
+          'P3DCI conversion tone maps HDR to SDR and sets DCI-P3 primaries; SMPTE-428 transfer is approximated as bt709 (zscale has no SMPTE-428 transfer).',
+          'partial',
+        );
       }
       codecExtraArgs.push(['color_primaries:v', 'smpte431'], ['color_trc:v', 'smpte428'], ['colorspace:v', 'bt709']);
       break;
@@ -292,7 +301,11 @@ function applyColorSpaceConversion(
         'format=yuv420p10le',
       );
       codecExtraArgs.push(['color_primaries:v', 'smpte432'], ['color_trc:v', 'smpte2084'], ['colorspace:v', 'bt2020nc']);
-      jobContext.warn(path, 'Display-P3 (HDR) conversion sets P3-D65 primaries with a PQ transfer; tone mapping is applied for HDR sources.', 'partial');
+      jobContext.warn(
+        path,
+        'Display-P3 (HDR) conversion sets P3-D65 primaries with a PQ transfer; tone mapping is applied for HDR sources.',
+        'partial',
+      );
       break;
   }
 }
@@ -318,17 +331,16 @@ function masterDisplayParam(hdr10Metadata: Hdr10Metadata): string {
 }
 
 // ------------------------------------------------------------- Deinterlacer
-function applyDeinterlacer(
-  deinterlacer: Deinterlacer,
-  jobContext: JobContext,
-  filters: FilterStep[],
-  path: string,
-): void {
+function applyDeinterlacer(deinterlacer: Deinterlacer, jobContext: JobContext, filters: FilterStep[], path: string): void {
   // Mode selects the overall behaviour first.
   if (deinterlacer.Mode === 'INVERSE_TELECINE') {
     filters.push('fieldmatch', 'decimate');
     if (deinterlacer.Algorithm || deinterlacer.Control) {
-      jobContext.warn(`${path}.Mode`, 'Inverse telecine uses fieldmatch+decimate; the Algorithm/Control deinterlacing options do not apply in this mode.', 'note');
+      jobContext.warn(
+        `${path}.Mode`,
+        'Inverse telecine uses fieldmatch+decimate; the Algorithm/Control deinterlacing options do not apply in this mode.',
+        'note',
+      );
     }
     return;
   }
@@ -342,36 +354,51 @@ function applyDeinterlacer(
       break;
     case 'INTERPOLATE_TICKER':
       filters.push(`yadif=mode=send_frame:deint=${deinterlaceScope}`);
-      jobContext.warn(`${path}.Algorithm`, 'INTERPOLATE_TICKER (interpolation tuned for scrolling tickers) is approximated with plain yadif; ffmpeg has no ticker-aware mode.', 'partial');
+      jobContext.warn(
+        `${path}.Algorithm`,
+        'INTERPOLATE_TICKER (interpolation tuned for scrolling tickers) is approximated with plain yadif; ffmpeg has no ticker-aware mode.',
+        'partial',
+      );
       break;
     case 'BLEND':
       filters.push(`bwdif=mode=send_frame:deint=${deinterlaceScope}`);
-      jobContext.warn(`${path}.Algorithm`, 'BLEND field combination is approximated with bwdif (motion-adaptive); ffmpeg has no plain field-blend deinterlacer that honours frame flags.', 'partial');
+      jobContext.warn(
+        `${path}.Algorithm`,
+        'BLEND field combination is approximated with bwdif (motion-adaptive); ffmpeg has no plain field-blend deinterlacer that honours frame flags.',
+        'partial',
+      );
       break;
     case 'BLEND_TICKER':
       filters.push(`bwdif=mode=send_frame:deint=${deinterlaceScope}`);
-      jobContext.warn(`${path}.Algorithm`, 'BLEND_TICKER is approximated with bwdif; neither field-blend nor ticker tuning is available in ffmpeg.', 'partial');
+      jobContext.warn(
+        `${path}.Algorithm`,
+        'BLEND_TICKER is approximated with bwdif; neither field-blend nor ticker tuning is available in ffmpeg.',
+        'partial',
+      );
       break;
     case 'LINEAR_INTERPOLATION':
       filters.push(`bwdif=mode=send_frame:deint=${deinterlaceScope}`);
-      jobContext.warn(`${path}.Algorithm`, 'LINEAR_INTERPOLATION is approximated with bwdif; ffmpeg has no pure linear field interpolation deinterlacer.', 'partial');
+      jobContext.warn(
+        `${path}.Algorithm`,
+        'LINEAR_INTERPOLATION is approximated with bwdif; ffmpeg has no pure linear field interpolation deinterlacer.',
+        'partial',
+      );
       break;
     default:
       filters.push(`yadif=mode=send_frame:deint=${deinterlaceScope}`);
   }
 
   if (deinterlacer.Mode === 'ADAPTIVE') {
-    jobContext.warn(`${path}.Mode`, 'ADAPTIVE (interpolate only where needed) maps to yadif/bwdif deinterlacing flagged-interlaced frames; full content-adaptive switching is not available.', 'note');
+    jobContext.warn(
+      `${path}.Mode`,
+      'ADAPTIVE (interpolate only where needed) maps to yadif/bwdif deinterlacing flagged-interlaced frames; full content-adaptive switching is not available.',
+      'note',
+    );
   }
 }
 
 // ------------------------------------------------------------- NoiseReducer
-function applyNoiseReducer(
-  noiseReducer: NoiseReducer,
-  jobContext: JobContext,
-  filters: FilterStep[],
-  path: string,
-): void {
+function applyNoiseReducer(noiseReducer: NoiseReducer, jobContext: JobContext, filters: FilterStep[], path: string): void {
   switch (noiseReducer.Filter) {
     case 'BILATERAL':
       filters.push(`bilateral=sigmaS=${1 + (noiseReducer.FilterSettings?.Strength ?? 1) * 2}:sigmaR=0.1`);
@@ -384,14 +411,22 @@ function applyNoiseReducer(
       break;
     case 'LANCZOS':
       filters.push(`gblur=sigma=${(0.5 + (noiseReducer.FilterSettings?.Strength ?? 1) * 0.5).toFixed(2)}`);
-      jobContext.warn(`${path}.Filter`, 'LANCZOS is a scaler-based noise reduction with no direct ffmpeg filter equivalent; approximated with a light gaussian blur.', 'partial');
+      jobContext.warn(
+        `${path}.Filter`,
+        'LANCZOS is a scaler-based noise reduction with no direct ffmpeg filter equivalent; approximated with a light gaussian blur.',
+        'partial',
+      );
       break;
     case 'SHARPEN':
       filters.push(`unsharp=5:5:${(0.3 + (noiseReducer.FilterSettings?.Strength ?? 1) * 0.3).toFixed(2)}`);
       break;
     case 'CONSERVE':
       filters.push('median=radius=1');
-      jobContext.warn(`${path}.Filter`, 'CONSERVE (edge-preserving smoothing) is approximated with a small-radius median filter.', 'partial');
+      jobContext.warn(
+        `${path}.Filter`,
+        'CONSERVE (edge-preserving smoothing) is approximated with a small-radius median filter.',
+        'partial',
+      );
       break;
     case 'SPATIAL':
       applySpatial(noiseReducer, jobContext, filters, path);
@@ -418,7 +453,11 @@ function applySpatial(noiseReducer: NoiseReducer, jobContext: JobContext, filter
     filters.push(`unsharp=5:5:${sharpenAmount.toFixed(2)}`);
   }
   if (spatialSettings.Speed !== undefined) {
-    jobContext.warn(`${path}.SpatialFilterSettings.Speed`, 'Spatial filter speed/quality tradeoff is not exposed by hqdn3d; the setting is ignored.', 'note');
+    jobContext.warn(
+      `${path}.SpatialFilterSettings.Speed`,
+      'Spatial filter speed/quality tradeoff is not exposed by hqdn3d; the setting is ignored.',
+      'note',
+    );
   }
 }
 
@@ -428,26 +467,32 @@ function applyTemporal(noiseReducer: NoiseReducer, jobContext: JobContext, filte
   // hqdn3d temporal-luma/chroma parameters (3rd/4th args)
   const temporalStrength = (strength / 16) * 9;
   filters.push(`hqdn3d=0:0:${temporalStrength.toFixed(2)}:${(temporalStrength * 0.75).toFixed(2)}`);
-  if (temporalSettings.PostTemporalSharpening === 'ENABLED' || (temporalSettings.PostTemporalSharpening === 'AUTO' && (temporalSettings.PostTemporalSharpeningStrength))) {
+  if (
+    temporalSettings.PostTemporalSharpening === 'ENABLED' ||
+    (temporalSettings.PostTemporalSharpening === 'AUTO' && temporalSettings.PostTemporalSharpeningStrength)
+  ) {
     const sharpenMap: Record<string, number> = { LOW: 0.3, MEDIUM: 0.6, HIGH: 1.0 };
     const sharpenAmount = sharpenMap[temporalSettings.PostTemporalSharpeningStrength ?? 'MEDIUM'] ?? 0.6;
     filters.push(`unsharp=5:5:${sharpenAmount.toFixed(2)}`);
   }
   if (temporalSettings.AggressiveMode !== undefined && temporalSettings.AggressiveMode > 0) {
-    jobContext.warn(`${path}.TemporalFilterSettings.AggressiveMode`, 'Aggressive temporal mode for complex motion is not separately tunable in hqdn3d; stronger filtering is approximated via Strength only.', 'note');
+    jobContext.warn(
+      `${path}.TemporalFilterSettings.AggressiveMode`,
+      'Aggressive temporal mode for complex motion is not separately tunable in hqdn3d; stronger filtering is approximated via Strength only.',
+      'note',
+    );
   }
   if (temporalSettings.Speed !== undefined) {
-    jobContext.warn(`${path}.TemporalFilterSettings.Speed`, 'Temporal filter speed/quality tradeoff is not exposed by hqdn3d; the setting is ignored.', 'note');
+    jobContext.warn(
+      `${path}.TemporalFilterSettings.Speed`,
+      'Temporal filter speed/quality tradeoff is not exposed by hqdn3d; the setting is ignored.',
+      'note',
+    );
   }
 }
 
 // ------------------------------------------------------------ TimecodeBurnin
-function applyTimecodeBurnin(
-  timecodeBurnin: TimecodeBurnin,
-  jobContext: JobContext,
-  filters: FilterStep[],
-  path: string,
-): void {
+function applyTimecodeBurnin(timecodeBurnin: TimecodeBurnin, jobContext: JobContext, filters: FilterStep[], path: string): void {
   const start = getTimecodeStart(jobContext) ?? '00:00:00:00';
   const timecodeText = start.replace(/[:;]/g, '\\:');
   const fontSize = timecodeBurnin.FontSize ?? 10; // console default
@@ -467,7 +512,11 @@ function applyTimecodeBurnin(
     `drawtext=text='${text}':timecode='${timecodeText}':rate=${rate}:fontsize=${fontSize}:fontcolor=white:box=1:boxcolor=black@0.5:x=${x}:y=${y}`,
   );
   if (!jobContext.timelineFpsFromProbe) {
-    jobContext.warn(path, `Timecode burn-in uses ${rate} fps (the assumeFramerate option) for the running timecode; probe the input or set assumeFramerate to match the output frame rate.`, 'note');
+    jobContext.warn(
+      path,
+      `Timecode burn-in uses ${rate} fps (the assumeFramerate option) for the running timecode; probe the input or set assumeFramerate to match the output frame rate.`,
+      'note',
+    );
   }
 }
 
@@ -479,16 +528,25 @@ function timecodePosition(position: string | undefined): { x: string; y: string 
   const middle = '(h-text_h)/2';
   const bottom = 'h-text_h-10';
   switch (position) {
-    case 'TOP_LEFT': return { x: left, y: top };
-    case 'TOP_CENTER': return { x: center, y: top };
-    case 'TOP_RIGHT': return { x: right, y: top };
-    case 'MIDDLE_LEFT': return { x: left, y: middle };
-    case 'MIDDLE_CENTER': return { x: center, y: middle };
-    case 'MIDDLE_RIGHT': return { x: right, y: middle };
-    case 'BOTTOM_LEFT': return { x: left, y: bottom };
-    case 'BOTTOM_RIGHT': return { x: right, y: bottom };
+    case 'TOP_LEFT':
+      return { x: left, y: top };
+    case 'TOP_CENTER':
+      return { x: center, y: top };
+    case 'TOP_RIGHT':
+      return { x: right, y: top };
+    case 'MIDDLE_LEFT':
+      return { x: left, y: middle };
+    case 'MIDDLE_CENTER':
+      return { x: center, y: middle };
+    case 'MIDDLE_RIGHT':
+      return { x: right, y: middle };
+    case 'BOTTOM_LEFT':
+      return { x: left, y: bottom };
+    case 'BOTTOM_RIGHT':
+      return { x: right, y: bottom };
     case 'BOTTOM_CENTER':
-    default: return { x: center, y: bottom };
+    default:
+      return { x: center, y: bottom };
   }
 }
 
@@ -514,7 +572,9 @@ export const coverage: CoverageDecl = {
   'ColorCorrector.HdrToSdrToneMapper': handled('zscale tonemap operator (hable/mobius)'),
   'ColorCorrector.MaxLuminance': handled('zscale npl (nominal peak) for tone mapping'),
   'ColorCorrector.SampleRangeConversion': handled('zscale range squeeze / limiter clip'),
-  'ColorCorrector.SdrReferenceWhiteLevel': unsupported('SDR reference white-level correction for HDR10 outputs is not expressible in ffmpeg colour filters'),
+  'ColorCorrector.SdrReferenceWhiteLevel': unsupported(
+    'SDR reference white-level correction for HDR10 outputs is not expressible in ffmpeg colour filters',
+  ),
   'ColorCorrector.ClipLimits': handled(),
 
   // ---- ClipLimits
@@ -529,7 +589,10 @@ export const coverage: CoverageDecl = {
   'Deinterlacer.Mode': handled('inverse telecine -> fieldmatch+decimate; deinterlace/adaptive -> yadif'),
 
   // ---- DolbyVision (whole feature)
-  ...unsupportedAll('DolbyVision', 'Dolby Vision RPU generation/processing requires licensed Dolby tools; x265 dolby-vision-profile needs an RPU file'),
+  ...unsupportedAll(
+    'DolbyVision',
+    'Dolby Vision RPU generation/processing requires licensed Dolby tools; x265 dolby-vision-profile needs an RPU file',
+  ),
   ...unsupportedAll('DolbyVisionLevel6Metadata', 'Dolby Vision L6 metadata requires licensed Dolby tools and an RPU file'),
 
   // ---- Hdr10Plus (whole feature)

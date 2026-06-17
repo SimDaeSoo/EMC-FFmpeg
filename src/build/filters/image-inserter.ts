@@ -30,7 +30,11 @@ export function applyImageInserter(
   if (images.length === 0) return;
 
   if (inserter.SdrReferenceWhiteLevel !== undefined) {
-    jobContext.warn(`${path}.SdrReferenceWhiteLevel`, 'SDR reference white-level scaling for overlay images in HDR10 outputs cannot be expressed as a single overlay filter; the image is overlaid without luminance remapping.', 'partial');
+    jobContext.warn(
+      `${path}.SdrReferenceWhiteLevel`,
+      'SDR reference white-level scaling for overlay images in HDR10 outputs cannot be expressed as a single overlay filter; the image is overlaid without luminance remapping.',
+      'partial',
+    );
   }
 
   // Higher Layer should render on top => overlay later. Stable-sort ascending.
@@ -44,12 +48,7 @@ export function applyImageInserter(
   });
 }
 
-function imageStep(
-  image: InsertableImage,
-  jobContext: JobContext,
-  path: string,
-  baseMatrix: string | null,
-): FilterStep | null {
+function imageStep(image: InsertableImage, jobContext: JobContext, path: string, baseMatrix: string | null): FilterStep | null {
   if (!image.ImageInserterInput) {
     jobContext.warn(path, 'Inserted image has no ImageInserterInput; skipped.', 'note');
     return null;
@@ -119,7 +118,9 @@ function imageStep(
 
 export const coverage: CoverageDecl = {
   'ImageInserter.InsertableImages': handled('one overlay per image'),
-  'ImageInserter.SdrReferenceWhiteLevel': unsupported('per-overlay SDR white-level scaling for HDR10 outputs is not expressible as an overlay filter'),
+  'ImageInserter.SdrReferenceWhiteLevel': unsupported(
+    'per-overlay SDR white-level scaling for HDR10 outputs is not expressible as an overlay filter',
+  ),
 
   'InsertableImage.ImageInserterInput': handled("movie='...' source"),
   'InsertableImage.Layer': handled('overlay ordering (ascending Layer applied first)'),

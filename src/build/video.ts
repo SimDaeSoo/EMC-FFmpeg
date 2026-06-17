@@ -50,7 +50,9 @@ export function buildVideoStream(
 
   // 1. output-level crop
   if (videoDescription.Crop) {
-    filters.push(`crop=${videoDescription.Crop.Width}:${videoDescription.Crop.Height}:${videoDescription.Crop.X}:${videoDescription.Crop.Y}`);
+    filters.push(
+      `crop=${videoDescription.Crop.Width}:${videoDescription.Crop.Height}:${videoDescription.Crop.X}:${videoDescription.Crop.Y}`,
+    );
   }
 
   // 2. geometry: scale / pad / position
@@ -71,7 +73,13 @@ export function buildVideoStream(
   // 4. preprocessors (color, deinterlace, noise, inserter, burn-in, ...)
   let codecExtraArgs: StreamBuild['codecArgs'] = [];
   if (videoDescription.VideoPreprocessors) {
-    const preprocessorResult = applyVideoPreprocessors(videoDescription.VideoPreprocessors, jobContext, sourcePlan, filters, `${videoPath}.VideoPreprocessors`);
+    const preprocessorResult = applyVideoPreprocessors(
+      videoDescription.VideoPreprocessors,
+      jobContext,
+      sourcePlan,
+      filters,
+      `${videoPath}.VideoPreprocessors`,
+    );
     codecExtraArgs = preprocessorResult.codecExtraArgs;
   }
 
@@ -79,7 +87,14 @@ export function buildVideoStream(
   filters.push(...burnInFilters);
 
   // 6. codec
-  const codec = buildVideoCodec(videoDescription.CodecSettings, videoDescription, jobContext, sourcePlan, outputId, `${videoPath}.CodecSettings`);
+  const codec = buildVideoCodec(
+    videoDescription.CodecSettings,
+    videoDescription,
+    jobContext,
+    sourcePlan,
+    outputId,
+    `${videoPath}.CodecSettings`,
+  );
   filters.push(...codec.filters);
 
   const codecArgs = [...codec.codecArgs, ...codecExtraArgs];
@@ -104,11 +119,7 @@ export function buildVideoStream(
   const preservedRange = mainSampleRange === 'FULL_RANGE' ? 'pc' : 'tv';
 
   if (videoDescription.ColorMetadata === 'IGNORE') {
-    codecArgs.push(
-      ['color_primaries:v', 'unknown'],
-      ['color_trc:v', 'unknown'],
-      ['colorspace:v', 'unknown'],
-    );
+    codecArgs.push(['color_primaries:v', 'unknown'], ['color_trc:v', 'unknown'], ['colorspace:v', 'unknown']);
     // Encoder flags alone leak filtergraph-stamped colour (e.g. the logo
     // overlay's scale=out_color_matrix=bt709) into the VUI, because
     // unknown/unspecified == default and ffmpeg then copies the frame's props.
@@ -130,7 +141,10 @@ export function buildVideoStream(
       // first input has no colour data — walk remaining inputs
       for (let i = 1; i < inputCount; i++) {
         const video = jobContext.probe(i)?.video;
-        if (video?.colorPrimaries || video?.colorTrc) { probedVideo = video; break; }
+        if (video?.colorPrimaries || video?.colorTrc) {
+          probedVideo = video;
+          break;
+        }
       }
     }
     probedVideo ??= jobContext.probe(followIdx)?.video ?? null;
@@ -156,16 +170,14 @@ export function buildVideoStream(
     // skin ff=#DB774C vs mc=#E57E4C) even though the stored pixels match and the
     // (tag-normalised) frame harness reports MATCH. Leave it untagged to mirror MC.
     const hasSourceColor = !!(
-      pick(probedVideo?.colorPrimaries, '')
-      || pick(probedVideo?.colorTrc, '')
-      || pick(probedVideo?.colorSpace, '')
+      pick(probedVideo?.colorPrimaries, '') ||
+      pick(probedVideo?.colorTrc, '') ||
+      pick(probedVideo?.colorSpace, '')
     );
     // mjpeg (FRAME_CAPTURE) is JPEG and requires FULL range — tagging tv makes
     // ffmpeg refuse to open the encoder ("Non full-range YUV is non-standard");
     // png is RGB. Leave colour untouched for those.
-    const isStillImageEncoder = codecArgs.some(
-      ([key, value]) => key === 'c:v' && (value === 'mjpeg' || value === 'png'),
-    );
+    const isStillImageEncoder = codecArgs.some(([key, value]) => key === 'c:v' && (value === 'mjpeg' || value === 'png'));
     let outColorSpace: string | null = null;
     if (hasSourceColor) {
       // Tagged source → propagate (matrix inferred from primaries when absent,
@@ -264,12 +276,19 @@ export function buildVideoStream(
     // DropFrameTimecode console default: ENABLED (drop-frame whenever the
     // rate calls for it). Drop-frame only exists for 29.97/59.94; ffmpeg
     // rejects ';' timecodes at other rates, so gate on the output fps.
-    if (videoDescription.DropFrameTimecode !== 'DISABLED' && /[:][0-9]+$/.test(timecode) && isDropFrameRate(outputFps(videoDescription, jobContext))) {
+    if (
+      videoDescription.DropFrameTimecode !== 'DISABLED' &&
+      /[:][0-9]+$/.test(timecode) &&
+      isDropFrameRate(outputFps(videoDescription, jobContext))
+    ) {
       timecode = timecode.replace(/:(\d+)$/, ';$1');
     }
     codecArgs.push(['timecode', timecode]);
     if (videoDescription.TimecodeInsertion === 'PIC_TIMING_SEI') {
-      jobContext.warn(`${videoPath}.TimecodeInsertion`, 'Timecode is written as container/tmcd metadata; pic_timing SEI timecodes are not directly insertable via the ffmpeg CLI.');
+      jobContext.warn(
+        `${videoPath}.TimecodeInsertion`,
+        'Timecode is written as container/tmcd metadata; pic_timing SEI timecodes are not directly insertable via the ffmpeg CLI.',
+      );
     }
   }
 
@@ -284,12 +303,7 @@ export function buildVideoStream(
   return stream;
 }
 
-function geometryFilters(
-  videoDescription: VideoDescription,
-  jobContext: JobContext,
-  sourcePlan: SourcePlan,
-  path: string,
-): string[] {
+function geometryFilters(videoDescription: VideoDescription, jobContext: JobContext, sourcePlan: SourcePlan, path: string): string[] {
   const filters: string[] = [];
   const width = videoDescription.Width;
   const height = videoDescription.Height;
@@ -303,10 +317,7 @@ function geometryFilters(
   // parArgs (a later setsar overrides this one). ±90 rotated sources keep 1:1
   // (their raster is fit directly; verified against MediaConvert).
   const rotation = Math.abs(sourcePlan.sourceRotation ?? 0) % 180;
-  const outSar =
-    sourcePlan.sourceSar && sourcePlan.sourceSar !== '1:1' && rotation !== 90
-      ? sourcePlan.sourceSar.replace(':', '/')
-      : '1';
+  const outSar = sourcePlan.sourceSar && sourcePlan.sourceSar !== '1:1' && rotation !== 90 ? sourcePlan.sourceSar.replace(':', '/') : '1';
   const setsar = `setsar=${outSar}`;
 
   if (position && width && height) {
@@ -330,17 +341,10 @@ function geometryFilters(
       filters.push(`scale=${width}:${height}:force_original_aspect_ratio=decrease:force_divisible_by=2`, setsar);
       break;
     case 'FIT_NO_UPSCALE':
-      filters.push(
-        `scale='min(${width},iw)':'min(${height},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2`,
-        setsar,
-      );
+      filters.push(`scale='min(${width},iw)':'min(${height},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2`, setsar);
       break;
     case 'FILL':
-      filters.push(
-        `scale=${width}:${height}:force_original_aspect_ratio=increase`,
-        `crop=${width}:${height}`,
-        setsar,
-      );
+      filters.push(`scale=${width}:${height}:force_original_aspect_ratio=increase`, `crop=${width}:${height}`, setsar);
       break;
     case 'DEFAULT':
     default:

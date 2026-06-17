@@ -24,20 +24,34 @@ export function buildDashGroup(groupBuildArgs: GroupBuildArgs): FfmpegCommand[] 
     for (const [key, value] of container.muxArgs) {
       if (key !== 'f' && !extraMuxArgs.some(([existingKey]) => existingKey === key)) extraMuxArgs.push([key, value]);
     }
-    const collected = collectOutputStreams(
-      output, jobContext, sourcePlan, jobFilters, `g${groupIndex}o${outputIndex}`, 'mpd', outputPath,
-    );
+    const collected = collectOutputStreams(output, jobContext, sourcePlan, jobFilters, `g${groupIndex}o${outputIndex}`, 'mpd', outputPath);
     if (collected.streams.some((stream) => stream.kind === 'subtitle') || collected.sidecars.length > 0) {
-      jobContext.warn(`${outputPath}.CaptionDescriptions`, 'ffmpeg dash muxer does not mux subtitle representations; captions written as sidecar files.', 'partial');
+      jobContext.warn(
+        `${outputPath}.CaptionDescriptions`,
+        'ffmpeg dash muxer does not mux subtitle representations; captions written as sidecar files.',
+        'partial',
+      );
       const subtitleBuilder = baseBuilder.clone();
       sourcePlan.useBuilder(subtitleBuilder);
-      const subtitleCollected = collectOutputStreams(output, jobContext, sourcePlan, jobFilters, `g${groupIndex}o${outputIndex}s`, 'vtt', outputPath);
+      const subtitleCollected = collectOutputStreams(
+        output,
+        jobContext,
+        sourcePlan,
+        jobFilters,
+        `g${groupIndex}o${outputIndex}s`,
+        'vtt',
+        outputPath,
+      );
       sourcePlan.useBuilder(builder);
       const sidecar = subtitleCollected.sidecars[0];
       const subtitleStream = subtitleCollected.streams.find((stream) => stream.kind === 'subtitle') ?? sidecar?.stream;
       if (subtitleStream) {
         const dest = resolveDestination(
-          jobContext, groupOptions.destination, sidecar?.nameModifier ?? output.NameModifier, sidecar?.extension ?? 'vtt', sourcePlan.fallbackBase,
+          jobContext,
+          groupOptions.destination,
+          sidecar?.nameModifier ?? output.NameModifier,
+          sidecar?.extension ?? 'vtt',
+          sourcePlan.fallbackBase,
         );
         commands.push(
           ...subtitleBuilder.assemble({

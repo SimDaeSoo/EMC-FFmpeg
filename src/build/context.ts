@@ -61,10 +61,7 @@ export class JobContext {
     readonly options: ResolvedOptions,
   ) {
     this.timelineFps = options.assumeFramerate;
-    const follow = Math.min(
-      Math.max((settings.FollowSource ?? 1) - 1, 0),
-      Math.max((settings.Inputs?.length ?? 1) - 1, 0),
-    );
+    const follow = Math.min(Math.max((settings.FollowSource ?? 1) - 1, 0), Math.max((settings.Inputs?.length ?? 1) - 1, 0));
     const probed = options.inputProbes[follow]?.video?.fps;
     if (probed) {
       this.timelineFps = probed;
@@ -132,8 +129,7 @@ export function timecodeToSeconds(timecode: string, fps: number): number | null 
     const totalMinutes = hours * 60 + minutes;
     // frames dropped = dropPerMinute * (every minute minus every 10th minute)
     const droppedFrames = dropPerMinute * (totalMinutes - Math.floor(totalMinutes / 10));
-    const frameNumber =
-      ((hours * 3600 + minutes * 60 + seconds) * nominal + frames) - droppedFrames;
+    const frameNumber = (hours * 3600 + minutes * 60 + seconds) * nominal + frames - droppedFrames;
     return frameNumber / fps;
   }
 
@@ -152,8 +148,14 @@ export function secondsToTime(totalSeconds: number): string {
   let secs = Math.floor(remainder / 1000);
   const ms = remainder - secs * 1000;
   // Defensive carry (rounding can only push the seconds field, never beyond once).
-  if (secs >= 60) { secs -= 60; minutes += 1; }
-  if (minutes >= 60) { minutes -= 60; hours += 1; }
+  if (secs >= 60) {
+    secs -= 60;
+    minutes += 1;
+  }
+  if (minutes >= 60) {
+    minutes -= 60;
+    hours += 1;
+  }
   const secStr = `${String(secs).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
   return `${sign}${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${secStr}`;
 }
@@ -261,9 +263,7 @@ export class CommandBuilder {
         }
       }
     }
-    const twoPassStreams = outputs.flatMap((output) =>
-      output.streams.filter((stream) => stream.twoPass),
-    );
+    const twoPassStreams = outputs.flatMap((output) => output.streams.filter((stream) => stream.twoPass));
 
     if (twoPassStreams.length === 0) {
       return [this.buildOne(outputs, description, groupIndex, preCreateDirs)];
@@ -275,9 +275,7 @@ export class CommandBuilder {
       .map((output) => ({
         dest: this.jobContext.options.nullDevice,
         muxArgs: [['f', 'null'] as KeyValueArg],
-        streams: output.streams
-          .filter((stream) => stream.twoPass)
-          .map((stream) => this.withPassArgs(stream, 1)),
+        streams: output.streams.filter((stream) => stream.twoPass).map((stream) => this.withPassArgs(stream, 1)),
       }));
     const pass2Outputs: OutputFileBuild[] = outputs.map((output) => ({
       ...output,
@@ -305,11 +303,7 @@ export class CommandBuilder {
         codecArgs.push(['x265-params:v', `pass=${pass}:stats=${logPath}.log`]);
       }
     } else {
-      codecArgs = [
-        ...stream.codecArgs,
-        ['pass:v', String(pass)],
-        ['passlogfile:v', logPath],
-      ];
+      codecArgs = [...stream.codecArgs, ['pass:v', String(pass)], ['passlogfile:v', logPath]];
     }
     return { ...stream, codecArgs };
   }
@@ -346,12 +340,7 @@ export class CommandBuilder {
     return kept;
   }
 
-  private buildOne(
-    outputs: OutputFileBuild[],
-    description: string,
-    groupIndex: number,
-    extraDirs?: string[],
-  ): FfmpegCommand {
+  private buildOne(outputs: OutputFileBuild[], description: string, groupIndex: number, extraDirs?: string[]): FfmpegCommand {
     const resolvedOptions = this.jobContext.options;
     const args: string[] = [resolvedOptions.ffmpegPath, '-hide_banner'];
     if (resolvedOptions.overwrite) args.push('-y');
@@ -450,12 +439,7 @@ function chainIO(chain: string): { ins: string[]; outs: string[] } {
  * Convert a FilterStep chain into filter_complex chains on the builder.
  * Returns the resulting source ("[label]").
  */
-export function wireChain(
-  builder: CommandBuilder,
-  source: string,
-  steps: FilterStep[],
-  prefix = 'w',
-): string {
+export function wireChain(builder: CommandBuilder, source: string, steps: FilterStep[], prefix = 'w'): string {
   let current = source.startsWith('[') ? source : `[${source}]`;
   let pendingFilters: string[] = [];
   const flush = () => {

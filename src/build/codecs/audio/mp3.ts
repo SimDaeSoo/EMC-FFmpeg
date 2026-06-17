@@ -7,11 +7,7 @@ import type { JobContext } from '@build/context';
 import { handled, type CoverageDecl } from '@registry/helpers';
 import type { KeyValueArg } from '@types';
 
-export function buildMp3(
-  mp3Settings: Mp3Settings | undefined,
-  _jobContext: JobContext,
-  _path: string,
-): AudioCodecOut {
+export function buildMp3(mp3Settings: Mp3Settings | undefined, _jobContext: JobContext, _path: string): AudioCodecOut {
   const settings = mp3Settings ?? {};
   const codecArgs: KeyValueArg[] = [['c:a', 'libmp3lame']];
   // Console defaults: CBR 192 kbps / 2 ch / 48 kHz / VBR quality 2.

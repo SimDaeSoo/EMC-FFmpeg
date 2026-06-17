@@ -133,7 +133,17 @@ export function buildXavc(
       bitrate = HD_BITRATE[hdProfileSettings?.BitrateClass ?? 'BITRATE_CLASS_50'] ?? 50_000_000;
       pixFmt = 'yuv420p';
       x264Profile = 'high';
-      applyLongGop(x264Params, codecArgs, hdProfileSettings, outputId, 4, (twoPassSpec) => (twoPass = twoPassSpec), framerateResult, jobContext, path);
+      applyLongGop(
+        x264Params,
+        codecArgs,
+        hdProfileSettings,
+        outputId,
+        4,
+        (twoPassSpec) => (twoPass = twoPassSpec),
+        framerateResult,
+        jobContext,
+        path,
+      );
       // HD profile carries its own interlace/telecine
       filters.push(...interlaceResult.filters);
       codecArgs.push(...interlaceResult.codecArgs);
@@ -151,7 +161,17 @@ export function buildXavc(
         pixFmt = 'yuv420p';
         x264Profile = 'high';
       }
-      applyLongGop(x264Params, codecArgs, uhdProfileSettings, outputId, 8, (twoPassSpec) => (twoPass = twoPassSpec), framerateResult, jobContext, path);
+      applyLongGop(
+        x264Params,
+        codecArgs,
+        uhdProfileSettings,
+        outputId,
+        8,
+        (twoPassSpec) => (twoPass = twoPassSpec),
+        framerateResult,
+        jobContext,
+        path,
+      );
       break;
     }
   }
@@ -172,7 +192,11 @@ export function buildXavc(
   if (!codecArgs.some(([key]) => key === 'preset:v')) codecArgs.push(['preset:v', 'slow']);
   if (x264Params.length > 0) codecArgs.push(['x264-params:v', x264Params.join(':')]);
 
-  jobContext.warn(`${path}`, 'XAVC approximated with libx264; Sony XAVC stream constraints and metadata signaling are not reproduced.', 'partial');
+  jobContext.warn(
+    `${path}`,
+    'XAVC approximated with libx264; Sony XAVC stream constraints and metadata signaling are not reproduced.',
+    'partial',
+  );
 
   return { codecArgs, filters, twoPass };
 }
@@ -182,7 +206,14 @@ function applyLongGop(
   x264Params: string[],
   codecArgs: KeyValueArg[],
   profileSettingsInput:
-    | { FlickerAdaptiveQuantization?: string; GopBReference?: string; GopClosedCadence?: number; HrdBufferSize?: number; QualityTuningLevel?: string; Slices?: number }
+    | {
+        FlickerAdaptiveQuantization?: string;
+        GopBReference?: string;
+        GopClosedCadence?: number;
+        HrdBufferSize?: number;
+        QualityTuningLevel?: string;
+        Slices?: number;
+      }
     | undefined,
   outputId: string,
   defaultSlices: number,
@@ -235,7 +266,9 @@ export const coverage: CoverageDecl = {
   'XavcSettings.Xavc4kProfileSettings': handled(),
   'XavcSettings.XavcHdIntraCbgProfileSettings': handled(),
   'XavcSettings.XavcHdProfileSettings': handled(),
-  'XavcSettings.PerFrameMetrics': unsupported('per-frame quality metric reporting is a MediaConvert analysis feature, not an encode parameter'),
+  'XavcSettings.PerFrameMetrics': unsupported(
+    'per-frame quality metric reporting is a MediaConvert analysis feature, not an encode parameter',
+  ),
 
   'Xavc4kIntraCbgProfileSettings.XavcClass': handled('class -> nominal bitrate'),
   'Xavc4kIntraVbrProfileSettings.XavcClass': handled('class -> nominal bitrate'),

@@ -19,11 +19,7 @@ function pcmCodec(bitDepth: number | undefined): string {
   }
 }
 
-export function buildAiff(
-  aiffSettings: AiffSettings | undefined,
-  jobContext: JobContext,
-  path: string,
-): AudioCodecOut {
+export function buildAiff(aiffSettings: AiffSettings | undefined, jobContext: JobContext, path: string): AudioCodecOut {
   const settings = aiffSettings ?? {};
   // Console defaults: 16-bit / 2 ch / 44.1 kHz (same as WAV).
   // LOW: MediaConvert AIFF BitDepth is 16/24/32. Warn on any other value rather

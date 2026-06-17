@@ -140,7 +140,10 @@ export function resolveOutputMatrix(jobContext: JobContext): string | null {
   if (!normalizeMatrix(video?.colorPrimaries) && !normalizeMatrix(video?.colorTrc)) {
     for (let i = 1; i < inputCount; i++) {
       const candidateVideo = jobContext.probe(i)?.video;
-      if (normalizeMatrix(candidateVideo?.colorPrimaries) || normalizeMatrix(candidateVideo?.colorTrc)) { video = candidateVideo ?? null; break; }
+      if (normalizeMatrix(candidateVideo?.colorPrimaries) || normalizeMatrix(candidateVideo?.colorTrc)) {
+        video = candidateVideo ?? null;
+        break;
+      }
     }
   }
   video ??= jobContext.probe(followIndex)?.video ?? null;

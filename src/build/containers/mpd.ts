@@ -16,9 +16,15 @@ export function mpdArgs(_mpdSettings: MpdSettings): KeyValueArg[] {
 const NO_EMSG = 'eMSG/ID3 event-message insertion into the DASH MPD is not supported by the ffmpeg dash muxer';
 
 export const mpdCoverage: CoverageDecl = {
-  'MpdSettings.AccessibilityCaptionHints': unsupported('the ffmpeg dash muxer does not write accessibility Role/Accessibility descriptors for captions'),
-  'MpdSettings.AudioDuration': unsupported('matching audio duration to video requires encoder-side probing/padding, not a dash muxer option'),
-  'MpdSettings.CaptionContainerType': unsupported('the ffmpeg dash muxer does not mux caption representations; captions are written as sidecar files elsewhere'),
+  'MpdSettings.AccessibilityCaptionHints': unsupported(
+    'the ffmpeg dash muxer does not write accessibility Role/Accessibility descriptors for captions',
+  ),
+  'MpdSettings.AudioDuration': unsupported(
+    'matching audio duration to video requires encoder-side probing/padding, not a dash muxer option',
+  ),
+  'MpdSettings.CaptionContainerType': unsupported(
+    'the ffmpeg dash muxer does not mux caption representations; captions are written as sidecar files elsewhere',
+  ),
   'MpdSettings.KlvMetadata': unsupported('KLV metadata passthrough into eMSG boxes is not supported by the ffmpeg dash muxer'),
   'MpdSettings.ManifestMetadataSignaling': unsupported('InbandEventStream manifest signaling is not produced by the ffmpeg dash muxer'),
   'MpdSettings.Scte35Esam': unsupported('SCTE-35 insertion from an ESAM XML document is not supported by ffmpeg'),

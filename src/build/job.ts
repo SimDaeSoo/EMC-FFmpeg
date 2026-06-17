@@ -1,6 +1,7 @@
 /**
  * Top-level conversion pipeline.
  */
+import type { Input } from '@aws-sdk/client-mediaconvert';
 import { CommandBuilder, JobContext, resolveOptions, secondsToTime, timecodeToSeconds } from '@build/context';
 import { SourcePlan } from '@build/inputs';
 import { jobLevelVideoFilters } from '@build/job-level';
@@ -8,7 +9,6 @@ import { buildLoudnessMeasurementCommand } from '@build/loudness';
 import { buildOutputGroup } from '@build/output-group';
 import { fullRegistry } from '@registry/all';
 import { walkUnsupported } from '@registry/walker';
-import type { Input } from '@aws-sdk/client-mediaconvert';
 import type { ConversionResult, ConvertOptions, CreateJobRequest, JobSettings, KeyValueArg } from '@types';
 
 /**
@@ -44,10 +44,7 @@ function loudnessMeasurementClipArgs(jobContext: JobContext, input: Input, input
   return args;
 }
 
-export function convertJobSettings(
-  settings: JobSettings,
-  options: ConvertOptions = {},
-): ConversionResult {
+export function convertJobSettings(settings: JobSettings, options: ConvertOptions = {}): ConversionResult {
   const jobContext = new JobContext(settings, resolveOptions(options));
 
   // 1. registry-driven warnings for every present-but-unsupported field
@@ -66,6 +63,13 @@ export function convertJobSettings(
   );
   if ((settings.OutputGroups ?? []).length === 0) {
     jobContext.warn('OutputGroups', 'Job has no output groups; nothing to do.', 'note');
+  }
+
+  // Tag encode commands with the stitched output duration (sum of all inputs) so
+  // a runner's progress reflects the concatenated timeline, not a single input.
+  const outputDurationSeconds = sourcePlan.outputDurationSeconds;
+  if (outputDurationSeconds != null) {
+    for (const command of commands) command.expectedDurationSeconds = outputDurationSeconds;
   }
 
   // 5. loudnorm 2-pass: prepend one measurement command (pass 1) per input the
@@ -108,16 +112,21 @@ export function convertJobSettings(
         return [];
       }
       if (!sourceUrl) return [];
-      return [buildLoudnessMeasurementCommand(jobContext.options.ffmpegPath, sourceUrl, inputIndex, `${destinationDir}/loudness-input${inputIndex}.json`, inputArgs)];
+      return [
+        buildLoudnessMeasurementCommand(
+          jobContext.options.ffmpegPath,
+          sourceUrl,
+          inputIndex,
+          `${destinationDir}/loudness-input${inputIndex}.json`,
+          inputArgs,
+        ),
+      ];
     });
 
   return { commands: [...measurementCommands, ...commands], warnings: dedupeWarnings(jobContext.warnings) };
 }
 
-export function convertJob(
-  job: CreateJobRequest | { Settings?: JobSettings },
-  options: ConvertOptions = {},
-): ConversionResult {
+export function convertJob(job: CreateJobRequest | { Settings?: JobSettings }, options: ConvertOptions = {}): ConversionResult {
   if (!job.Settings) {
     return {
       commands: [],
